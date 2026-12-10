@@ -28,7 +28,7 @@ export async function hashPw(pw, salt) {
   const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode(salt), iterations: 100000 }, key, 256);
   return [...new Uint8Array(bits)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
-export const RESERVED = new Set(["api", "s", "img", "pdf", "video", "popup", "panel", "registro", "admin", "app", "www", "login", "entrar", "privacidad", "privacy", "index", "plataforma", "pagebloom", "soporte", "ayuda", "stickers", "asesor-api", "api-bg"]);
+export const RESERVED = new Set(["duena", "dueña", "api", "s", "img", "pdf", "video", "popup", "panel", "registro", "admin", "app", "www", "login", "entrar", "privacidad", "privacy", "index", "plataforma", "pagebloom", "soporte", "ayuda", "stickers", "asesor-api", "api-bg"]);
 export const DAY = 86400000;
 
 export async function getTenant(slug) {

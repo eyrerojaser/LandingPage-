@@ -114,6 +114,8 @@ export default async (req) => {
   const u = new URL(req.url), raw = decodeURIComponent(u.pathname);
   if (/^\/(img|pdf|video)\//.test(raw)) return serve(req, raw, "/");
   if (/^\/(registro|app|entrar)\/?$/.test(raw)) return Response.redirect(u.origin + "/registro.html" + (/entrar/.test(raw) ? "#entrar" : ""), 302);
+  // Tu entrada de dueña: cierra la cuenta de clienta que haya abierta en ese navegador y abre tu panel con tu contraseña
+  if (/^\/(duena|dueña|admin)\/?$/.test(raw)) return new Response('<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>PageBloom</title><script>try{localStorage.removeItem("lp-sess");localStorage.removeItem("lp-slug");localStorage.setItem("lp-owner","1")}catch(e){}location.replace("/panel.html")</script>', { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
   // Espacio de una clienta: /s/su-negocio/… o, con tu dominio, su-negocio.tudominio.com
   let slug = "", path = raw, base = "/";
   const ps = await platSettings(), host = (req.headers.get("host") || u.host).toLowerCase().replace(/:\d+$/, "");
