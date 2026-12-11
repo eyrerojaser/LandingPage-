@@ -2,6 +2,7 @@
 import { store, tenant, withTenant, sessionTenant, planState, getTenant, panelLang, setPanelLang, EN_RULE } from "../lib/tenant.mjs";
 import { saasRoute } from "../lib/saas.mjs";
 import { notify, readFeed } from "../lib/avisos.mjs";
+import { vapid, pushSubs, saveSubs, pushAll } from "../lib/push.mjs";
 // Peticiones de una clienta que ya entró con su correo (su sesión vale como contraseña dentro de su espacio)
 const AUTHED = new WeakSet();
 const tq = () => (tenant() ? "pbt=" + tenant() + "&" : "");
@@ -535,6 +536,26 @@ async function handle(req, url, route, m) {
       const r = await fetch(url.origin + "/api-bg/diario", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pbt: tenant(), k: s.secret, force: "hoy", tz: clip(b.tz, 60), lang: panelLang(), noimg: !!b.noimg }) }).catch(() => null);
       if (!r || (r.status !== 202 && !r.ok)) { d.making = 0; await ps.setJSON("daily", d); return json({ error: "server" }, 500); }
       return json({ ok: true, making: true });
+    }
+    /* ---- Notificaciones al teléfono ---- */
+    if (route === "push-key" && m === "GET") { const v = await vapid(); const subs = await pushSubs(); return json({ key: v.publicKey, n: subs.length }); }
+    if (route === "push-sub" && (m === "POST" || m === "DELETE")) {
+      const b = await req.json().catch(() => ({}));
+      const sub = b.sub || {}, ep = clip(sub.endpoint || b.endpoint, 1000);
+      if (!/^https:\/\//.test(ep)) return json({ error: "bad" }, 400);
+      let subs = (await pushSubs()).filter((x) => x.endpoint !== ep);
+      if (m === "POST") {
+        if (!sub.keys || !sub.keys.p256dh || !sub.keys.auth) return json({ error: "bad" }, 400);
+        subs.push({ endpoint: ep, keys: { p256dh: clip(sub.keys.p256dh, 200), auth: clip(sub.keys.auth, 100) }, dev: clip(b.dev, 60), at: Date.now() });
+        subs = subs.slice(-10);
+      }
+      await saveSubs(subs);
+      return json({ ok: true, n: subs.length });
+    }
+    if (route === "push-test" && m === "POST") {
+      const s = await getSettings(), en = s.lang === "en";
+      const n = await pushAll({ title: en ? "🌸 PageBloom alerts are on" : "🌸 Avisos de PageBloom activados", body: en ? "This is how your sales, sign-ups and messages will arrive." : "Así te van a llegar tus ventas, registros y mensajes.", tag: "test" });
+      return json({ ok: n > 0, sent: n });
     }
     if (route === "racha" && m === "GET") return json((await store("panel").get("racha", { type: "json" })) || { days: [] });
     if (route === "avisos" && m === "GET") {

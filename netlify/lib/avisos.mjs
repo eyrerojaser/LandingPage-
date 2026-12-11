@@ -1,5 +1,6 @@
 // Lo que pasa en tu negocio (registros, ventas, mensajes del chatbot): se guarda en «Hoy» y, si quieres, te llega un correo al momento.
 import { store, tenant, getTenant } from "./tenant.mjs";
+import { pushAll } from "./push.mjs";
 
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 export const money = (n, cur) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: String(cur || "usd").toUpperCase() }).format(n); } catch (_) { return "$" + n; } };
@@ -48,9 +49,18 @@ export const panelLink = (origin) => origin + (tenant() ? "/app" : "/panel.html"
 // Guarda el aviso y, si está activado, te manda el correo al momento (máximo 40 al día).
 export async function notify(s, ev, origin) {
   await addFeed(ev).catch(() => {});
+  const a = s.avisos || {};
+  if (a[ev.k] === false) return;
+  // Al teléfono
+  if (s.pushN) {
+    const en = s.lang === "en", who = ev.name || ev.email || "";
+    const m = ev.k === "lead" ? { title: en ? "🌸 New subscriber" : "🌸 Nueva suscriptora", body: (who || (en ? "Someone" : "Alguien")) + (en ? " signed up" : " se registró") + (ev.page ? (en ? " on «" : " en «") + ev.page + "»" : "") }
+      : ev.k === "sale" ? { title: (en ? "💰 New sale: " : "💰 Nueva venta: ") + money(ev.amount, ev.cur), body: [ev.item, who].filter(Boolean).join(" · ") }
+      : ev.k === "chat" ? { title: ev.handoff ? (en ? "💬 Wants to talk to you" : "💬 Quiere hablar contigo") : (en ? "💬 New chatbot message" : "💬 Mensaje en tu chatbot"), body: "«" + String(ev.text || "").slice(0, 160) + "»" } : null;
+    if (m) await pushAll({ ...m, tag: ev.k + "-" + (ev.at || Date.now()) }).catch(() => {});
+  }
   try {
-    const a = s.avisos || {};
-    if (a[ev.k] === false || !s.brevoKey || !s.senderEmail) return;
+    if (!s.brevoKey || !s.senderEmail) return;
     const to = await alertTo(s); if (!to) return;
     const ps = store("panel"), day = new Date().toISOString().slice(0, 10);
     const cnt = (await ps.get("avisos-n", { type: "json" }).catch(() => null)) || {};

@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#0D0B0C">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Mi panel">
+<meta name="apple-mobile-web-app-title" content="PageBloom">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -180,6 +180,12 @@ a.btn{text-decoration:none;color:inherit}
 .navit[aria-current="page"] svg{color:var(--accent)}
 .navit:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .mainview{min-width:0;display:grid;gap:18px}
+.av-push{display:grid;gap:8px;padding:14px 16px;border-radius:14px;background:var(--soft);border:1px solid var(--line)}
+.av-push p,.av-push ol{margin:0;font-size:14px;line-height:1.5}.av-push ol{padding-left:20px}.av-push small{color:var(--muted)}
+.av-prow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.av-ok{color:#2E8B57;font-weight:600}.av-warn{color:#B4233F}
+.hoy-pwa{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--soft);border:1px solid var(--line);font-size:14px;margin-bottom:14px}
+.hoy-pwa[hidden]{display:none}.hoy-pwa span:nth-child(2){flex:1}
+.hoy-pwa-x{border:0;background:none;font-size:20px;line-height:1;color:var(--muted);cursor:pointer;padding:4px 6px}
 .hoy-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:16px;align-items:start}
 @media (max-width:980px){.hoy-grid{grid-template-columns:1fr}}
 .hoy-side{display:grid;gap:16px;min-width:0}
@@ -3081,7 +3087,6 @@ function feedPoll(){
     var items = d.items || []; if (!items.length) return;
     store("lp-feed-last", String(items[0].at));
     status(feedToast(items[0]));
-    try{ if (document.hidden && window.Notification && Notification.permission === "granted") new Notification("PageBloom", {body:feedToast(items[0]), icon:"/icono-192.png"}); }catch(_){}
     if (curTab === "home") hoyFeed(); else api("GET", "feed?since=" + hoySince()).then(function(r){ navBadge("home", (r.items || []).length); }, function(){});
   }, function(){});
 }
@@ -3179,13 +3184,79 @@ function hoyTasks(){
   box.querySelectorAll("[data-ovdone]").forEach(function(c){ c.onchange = function(){ PLAN.forEach(function(it){ if (it.id === c.getAttribute("data-ovdone")){ it.status = c.checked ? "hecho" : "listo"; fixItem(it); } }); savePlan(); status("¡Hecho! ✓"); setTimeout(hoyTasks, 600); }; });
   box.querySelectorAll("[data-go]").forEach(function(b){ b.onclick = function(){ var g = b.getAttribute("data-go"); if (g === "conn") openConnections(); else if (g === "publish") publishAll(); else showTab(g); }; });
 }
+/* ===== Avisos al teléfono (notificaciones de verdad) ===== */
+function isIOS(){ return /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); }
+function isStandalone(){ return (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true; }
+function isPhone(){ return /iPhone|iPod|Android/.test(navigator.userAgent) || isIOS(); }
+function pushOk(){ return "serviceWorker" in navigator && "PushManager" in window && !!window.Notification; }
+function swReg(){ return navigator.serviceWorker.register("/sw.js").then(function(){ return navigator.serviceWorker.ready; }); }
+function b64u(s){ var b = atob((s + "===".slice((s.length + 3) % 4)).replace(/-/g, "+").replace(/_/g, "/")), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+function devName(){ var u = navigator.userAgent; return /iPhone/.test(u) ? "iPhone" : isIOS() ? "iPad" : /Android/.test(u) ? "Android" : /Mac/.test(u) ? "Mac" : /Windows/.test(u) ? "Windows" : "Otro"; }
+function pushMine(){
+  if (!pushOk()) return Promise.resolve(null);
+  return navigator.serviceWorker.getRegistration("/").then(function(r){ return r ? r.pushManager.getSubscription() : null; }).catch(function(){ return null; });
+}
+function pushOn(){
+  return Notification.requestPermission().then(function(p){
+    if (p !== "granted"){ var e = new Error("denied"); e.code = "denied"; throw e; }
+    return Promise.all([swReg(), api("GET", "push-key")]);
+  }).then(function(r){
+    var reg = r[0], key = r[1].key;
+    return reg.pushManager.getSubscription().then(function(old){ return old || reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(key)}); });
+  }).then(function(sub){ return api("POST", "push-sub", {sub:sub.toJSON(), dev:devName()}); });
+}
+function pushOff(){
+  return pushMine().then(function(sub){ if (!sub) return; var ep = sub.endpoint; return sub.unsubscribe().then(function(){ return api("DELETE", "push-sub", {endpoint:ep}); }); });
+}
+function pushBox(){
+  var box = $("av-push"); if (!box) return;
+  var title = "<b>📲 " + (isPhone() ? "Avisos en este teléfono" : "Avisos en esta computadora") + "</b>";
+  if (isIOS() && !isStandalone()){
+    box.innerHTML = title + "<p>En el iPhone, Apple solo deja mandar avisos a las apps que están en tu pantalla de inicio. Se hace una sola vez:</p>" +
+      "<ol><li>Abre esta página en <b>Safari</b>.</li><li>Toca el botón <b>Compartir</b> (el cuadrito con la flecha hacia arriba).</li><li>Elige <b>«Agregar a pantalla de inicio»</b> y toca <b>Agregar</b>.</li><li>Abre <b>PageBloom</b> desde el ícono nuevo, entra con tu cuenta y vuelve aquí, a <b>Avisos</b>.</li></ol>";
+    return;
+  }
+  if (!pushOk()){ box.innerHTML = title + "<p>Este navegador no permite avisos. Usa Chrome, Edge o Safari.</p>"; return; }
+  pushMine().then(function(sub){
+    var on = !!sub && Notification.permission === "granted", denied = Notification.permission === "denied";
+    box.innerHTML = title + "<p>Te llegan aunque PageBloom esté cerrado: cada venta, cada registro, los mensajes del chatbot y el buenos días de las 7.</p>" +
+      (denied ? "<p class='av-warn'>" + (isPhone() ? "Tu teléfono tiene bloqueados los avisos de PageBloom. Actívalos en Ajustes → Notificaciones → PageBloom y vuelve aquí." : "Tu navegador tiene bloqueados los avisos. Toca el candado junto a la dirección de la página, permite «Notificaciones» y vuelve aquí.") + "</p>" : "") +
+      "<div class='av-prow'>" + (on ? "<span class='av-ok'>Activados aquí ✓</span><button class='btn sm' type='button' id='av-ptest'>Mandar uno de prueba</button><button class='btn sm' type='button' id='av-poff'>Apagar aquí</button>" :
+        "<button class='btn primary sm' type='button' id='av-pon'" + (denied ? " disabled" : "") + ">" + (isPhone() ? "Activar avisos en este teléfono" : "Activar avisos en esta computadora") + "</button>") + "</div>" +
+      "<small>" + (isPhone() ? "Si también los quieres en tu computadora, entra ahí a Avisos y actívalos." : "Para tenerlos en tu teléfono, entra a PageBloom desde el teléfono y actívalos ahí también.") + "</small><div class='photo-msg' id='av-pmsg' role='status'></div>";
+    var msg = function(t){ if ($("av-pmsg")) $("av-pmsg").textContent = tr(t); };
+    if ($("av-pon")) $("av-pon").onclick = function(){
+      this.disabled = true; msg("Activando…");
+      pushOn().then(function(){ return api("POST", "push-test"); }).then(function(){ pushBox(); setTimeout(function(){ msg("Listo ✓ Te mandé uno de prueba."); }, 50); hoyPwa(); },
+        function(e){ pushBox(); setTimeout(function(){ msg(e && e.code === "denied" ? "No diste permiso. Si cambias de idea, actívalos en los ajustes de tu teléfono o navegador." : "No se pudo activar. Intenta otra vez."); }, 50); });
+    };
+    if ($("av-ptest")) $("av-ptest").onclick = function(){ msg("Enviando…"); api("POST", "push-test").then(function(r){ msg(r.sent ? "Enviado ✓ Te debe llegar en unos segundos." : "No se pudo enviar. Apaga y vuelve a activar los avisos."); }, function(e){ msg(apiError(e)); }); };
+    if ($("av-poff")) $("av-poff").onclick = function(){ msg("Apagando…"); pushOff().then(pushBox, function(){ msg("No se pudo apagar."); }); };
+  });
+}
+/* En el teléfono, una línea en «Hoy» para que active los avisos */
+function hoyPwa(){
+  var el = $("hoy-pwa"); if (!el) return;
+  if (!isPhone() || rawLS("lp-pwa-hide") === "1"){ el.hidden = true; return; }
+  pushMine().then(function(sub){
+    if (sub && Notification.permission === "granted"){ el.hidden = true; return; }
+    el.hidden = false;
+    el.innerHTML = "<span aria-hidden='true'>📲</span><span>Recibe tus ventas y registros como notificación en tu teléfono.</span><button class='btn sm primary' type='button' id='hoy-pwa-go'>Activar</button><button class='hoy-pwa-x' type='button' id='hoy-pwa-x' aria-label='Cerrar'>×</button>";
+    $("hoy-pwa-go").onclick = openAvisos;
+    $("hoy-pwa-x").onclick = function(){ rawLS("lp-pwa-hide", "1"); el.hidden = true; };
+  });
+}
+if ("serviceWorker" in navigator){
+  try{ navigator.serviceWorker.register("/sw.js").catch(function(){}); }catch(_){}
+  navigator.serviceWorker.addEventListener("message", function(e){ if (e.data && e.data.pb === "hoy" && authed){ showTab("home"); } });
+}
 /* Avisos: qué te llega a tu correo */
 function openAvisos(){
   api("GET", "avisos").then(function(d){
     var a = d.avisos || {}, on = function(k){ return a[k] !== false ? " checked" : ""; };
     var notif = window.Notification ? Notification.permission : "none";
     openModal("Avisos",
-      "<div style='display:grid;gap:14px'>" +
+      "<div style='display:grid;gap:14px'><div id='av-push' class='av-push'></div>" +
       (d.mail ? "" : "<p style='margin:0;color:#B4233F'><b>Para recibir correos, primero conecta Brevo en «Cuenta → Conexiones».</b></p>") +
       "<div class='f'><label for='av-em'>¿A qué correo te los mando?</label><input type='text' id='av-em' value='" + esc(a.email || "") + "' placeholder='" + esc(d.defEmail || "tucorreo@gmail.com") + "'><small><span>Si lo dejas vacío, uso</span> <span class='notr'>" + esc(d.defEmail || "") + "</span></small></div>" +
       "<label class='ci-check'><input type='checkbox' id='av-digest'" + on("digest") + "> <span><b>Correo de buenos días a las 7 a. m.</b> Cómo te fue ayer y tu publicación de hoy ya lista.</span></label>" +
@@ -3193,9 +3264,8 @@ function openAvisos(){
       "<label class='ci-check'><input type='checkbox' id='av-sale'" + on("sale") + "> <span><b>Cada venta nueva</b> <span>en tu Stripe.</span>" + (d.sales ? "" : " <span>Para esto, pega tu clave de Stripe en «Cuenta → Conexiones».</span>") + "</span></label>" +
       "<label class='ci-check'><input type='checkbox' id='av-chat'" + on("chat") + "> <span><b>Cada conversación nueva en tu chatbot</b> y cuando alguien pide hablar contigo.</span></label>" +
       (d.img ? "<label class='ci-check'><input type='checkbox' id='av-img'" + on("img") + "> <span><b>Crear la imagen de cada día con Runway.</b> Cuesta unos 8 centavos por imagen de tus créditos de Runway.</span></label>" : "") +
-      (notif === "none" ? "" : "<div style='display:flex;gap:10px;align-items:center;flex-wrap:wrap'><button class='btn sm' type='button' id='av-nt'" + (notif === "granted" ? " disabled" : "") + ">" + (notif === "granted" ? "Avisos en esta computadora: activados ✓" : "Activar avisos en esta computadora") + "</button><small style='color:var(--muted)'>Te salen aunque estés en otra pestaña, mientras el panel esté abierto.</small></div>") +
       "<div class='modal-row' style='justify-content:flex-start'><button class='btn primary' type='button' id='av-save'>Guardar</button></div><div class='photo-msg' id='av-msg' role='status'></div></div>");
-    if ($("av-nt")) $("av-nt").onclick = function(){ Notification.requestPermission().then(function(p){ $("av-nt").textContent = tr(p === "granted" ? "Avisos en esta computadora: activados ✓" : "Tu navegador no dio permiso"); $("av-nt").disabled = p === "granted"; }); };
+    pushBox();
     $("av-save").onclick = function(){
       var b = {email:$("av-em").value.trim(), digest:$("av-digest").checked, lead:$("av-lead").checked, sale:$("av-sale").checked, chat:$("av-chat").checked};
       if ($("av-img")) b.img = $("av-img").checked;
@@ -3214,14 +3284,14 @@ function renderOverview(){
   var hour = new Date().getHours(), hello = hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
   var first = String((typeof HOME !== "undefined" && HOME && HOME.name) || SET.senderName || "").split(" ")[0];
   v.innerHTML = "<div class='home-head'><div><h2><span>" + hello + "</span>" + (first ? ", <span class='notr'>" + esc(first) + "</span>" : "") + "</h2><p class='notr'>" + esc(cap1(new Date().toLocaleDateString(PLANG === "en" ? "en-US" : "es", {weekday:"long", day:"numeric", month:"long"}))) + "</p></div><div style='display:flex;gap:8px;flex-wrap:wrap'><button class='btn' type='button' id='ov-avisos'>🔔 Avisos</button><button class='btn primary' type='button' id='ov-new'>+ Nueva página</button></div></div>" +
-    "<div class='hoy-grid'><section class='box hoy-post' id='hoy-post' aria-label='Tu publicación de hoy'><div class='hoy-ph'><p>Cargando…</p></div></section>" +
+    "<div class='hoy-pwa' id='hoy-pwa' hidden></div><div class='hoy-grid'><section class='box hoy-post' id='hoy-post' aria-label='Tu publicación de hoy'><div class='hoy-ph'><p>Cargando…</p></div></section>" +
     "<div class='hoy-side'><section class='box'><b>Tus 3 tareas de hoy</b><div id='hoy-tasks' class='hoy-tasks'><p class='hoy-empty'>Cargando…</p></div></section>" +
     "<section class='box'><div style='display:flex;justify-content:space-between;align-items:center;gap:8px'><b>Lo nuevo</b><small style='color:var(--muted)'>Últimos 3 días</small></div><div id='hoy-feed' class='hoy-feed'><p class='hoy-empty'>Cargando…</p></div></section></div></div>" +
     "<div id='ov-body'></div>";
   $("ov-new").onclick = chooseTemplate;
   $("ov-avisos").onclick = openAvisos;
   if (!authed){ $("hoy-post").innerHTML = "<p>Entra con tu contraseña.</p>"; return; }
-  sendPrefs();
+  sendPrefs(); hoyPwa();
   hoyLoad().then(hoyPost, function(){ HOY.data = null; hoyPost(); }).then(function(){ if (HOY.making) hoyWatch(); });
   hoyFeed();
   Promise.all([loadStats30(), subsCount(), PLAN ? Promise.resolve({items:PLAN}) : api("GET", "plan").catch(function(){ return {items:[]}; })]).then(function(res){

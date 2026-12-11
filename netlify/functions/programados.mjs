@@ -21,7 +21,7 @@ export default async () => {
     const now = localNow(s.tz || "America/Chicago"), a = s.avisos || {};
     const sales = !!(s.salesKey || (!t && plat.stripeKey));
     const hoy = now.hour >= 4 && s.anthropicKey && d.hoyTry !== now.date;
-    const digest = now.hour >= 7 && now.hour < 13 && d.digestDate !== now.date && a.digest !== false && s.brevoKey && s.senderEmail;
+    const digest = now.hour >= 7 && now.hour < 13 && d.digestDate !== now.date && a.digest !== false && ((s.brevoKey && s.senderEmail) || s.pushN);
     if (sales || hoy || digest || d.pruneDate !== now.date)
       jobs.push(fetch(site + "/api-bg/diario", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pbt: t, k: s.secret }) }).catch(() => {}));
     await Promise.all(jobs);

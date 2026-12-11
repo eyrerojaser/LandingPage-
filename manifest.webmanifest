@@ -1,6 +1,6 @@
 {
- "name": "Mi panel",
- "short_name": "Mi panel",
+ "name": "PageBloom",
+ "short_name": "PageBloom",
  "start_url": "/panel.html",
  "scope": "/",
  "display": "standalone",

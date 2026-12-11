@@ -1,5 +1,6 @@
 // El trabajo de cada día, en segundo plano: revisa tus ventas en Stripe, te prepara la publicación de hoy y te manda el correo de buenos días.
 import { store, tenant, withTenant, getTenant, planState, platSettings, EN_RULE } from "../lib/tenant.mjs";
+import { pushAll } from "../lib/push.mjs";
 import { notify, readFeed, pruneFeed, brevoMail, boxHtml, alertTo, panelLink, money, localNow } from "../lib/avisos.mjs";
 
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -36,9 +37,13 @@ async function run(b, t) {
 
   // 3) Correo de buenos días (a partir de las 7)
   const a = s.avisos || {};
-  if (now.hour >= 7 && now.hour < 13 && d.digestDate !== now.date && a.digest !== false && s.brevoKey && s.senderEmail && b.force !== "hoy") {
+  if (now.hour >= 7 && now.hour < 13 && d.digestDate !== now.date && a.digest !== false && ((s.brevoKey && s.senderEmail) || s.pushN) && b.force !== "hoy") {
     await save({ digestDate: now.date });
-    try { await sendDigest(s, now, tz, origin, t); } catch (e) { await save({ digestErr: String(e.message).slice(0, 200) }); }
+    if (s.brevoKey && s.senderEmail) { try { await sendDigest(s, now, tz, origin, t); } catch (e) { await save({ digestErr: String(e.message).slice(0, 200) }); } }
+    if (s.pushN) {
+      const en = s.lang === "en", h = await ps.get("hoy", { type: "json" }), post = h && h.date === now.date ? h.post : null;
+      await pushAll({ title: en ? "☀️ Good morning! Your day is ready" : "☀️ ¡Buenos días! Tu día ya está listo", body: post ? (en ? "Today's post: " : "Publicación de hoy: ") + post.titulo : (en ? "Open PageBloom to see what's new." : "Abre PageBloom para ver lo nuevo."), tag: "dia-" + now.date }).catch(() => {});
+    }
   }
 
   // 4) Limpieza una vez al día
