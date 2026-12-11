@@ -1,6 +1,7 @@
 // API de tu panel: contraseña, páginas, fotos y suscriptores.
 import { store, tenant, withTenant, sessionTenant, planState, getTenant, panelLang, setPanelLang, EN_RULE } from "../lib/tenant.mjs";
 import { saasRoute } from "../lib/saas.mjs";
+import { notify, readFeed } from "../lib/avisos.mjs";
 // Peticiones de una clienta que ya entró con su correo (su sesión vale como contraseña dentro de su espacio)
 const AUTHED = new WeakSet();
 const tq = () => (tenant() ? "pbt=" + tenant() + "&" : "");
@@ -302,6 +303,13 @@ async function handle(req, url, route, m) {
           });
         }
       } catch (e) { /* el registro se guarda aunque falle el correo */ }
+      try {
+        const s = await getSettings();
+        const pages = ((await store("panel").get("pages", { type: "json" })) || {}).pages || [];
+        const pg = pages.find((x) => x.data && x.data.fileName === lead.pagina);
+        const label = pg ? (pg.data.name || lead.pagina) : /^popup-/.test(lead.pagina) ? "Popup " + lead.pagina.slice(6) : lead.pagina;
+        await notify(s, { k: "lead", name: (lead.nombre + " " + lead.apellido).trim(), email, page: label, file: lead.pagina }, url.origin);
+      } catch (e) {}
       return json({ ok: true });
     }
 
@@ -353,6 +361,10 @@ async function handle(req, url, route, m) {
       conv.msgs.push({ r: "a", t: reply, at: Date.now(), h: handoff || undefined });
       conv.upd = Date.now(); if (b.preview) conv.test = true;
       await cs.setJSON(cid, conv);
+      if (!b.preview && (conv.msgs.length === 2 || (handoff && !conv.told))) {
+        if (handoff) { conv.told = true; await cs.setJSON(cid, conv); }
+        await notify(s, { k: "chat", cid, text: msg, site: conv.site, handoff, email: conv.email || "" }, url.origin).catch(() => {});
+      }
       cnt.n++; await cs.setJSON(day, cnt);
       return json({ reply, handoff });
     }
@@ -400,7 +412,7 @@ async function handle(req, url, route, m) {
 
     if (route === "settings" && m === "GET") {
       const s = await getSettings();
-      return json({ ai: !!s.anthropicKey, vidai: !!s.runwayKey, mail: !!(s.brevoKey && s.senderEmail), senderEmail: s.senderEmail || "", senderName: s.senderName || "", address: s.address || "", welcome: s.welcome || { on: false, subject: "", body: "" }, profile: s.profile || {} });
+      return json({ ai: !!s.anthropicKey, vidai: !!s.runwayKey, sales: !!s.salesKey, mail: !!(s.brevoKey && s.senderEmail), senderEmail: s.senderEmail || "", senderName: s.senderName || "", address: s.address || "", welcome: s.welcome || { on: false, subject: "", body: "" }, profile: s.profile || {} });
     }
 
     if (route === "settings" && m === "PUT") {
@@ -409,6 +421,12 @@ async function handle(req, url, route, m) {
       if (typeof b.anthropicKey === "string") s.anthropicKey = b.anthropicKey.trim();
       if (typeof b.brevoKey === "string") s.brevoKey = b.brevoKey.trim();
       if (typeof b.runwayKey === "string") s.runwayKey = b.runwayKey.trim();
+      if (typeof b.salesKey === "string") {
+        const k = b.salesKey.trim();
+        if (k && !/^(sk|rk)_(live|test)_[A-Za-z0-9]{10,}$/.test(k)) return json({ error: "stripekey" }, 400);
+        if (k) { const r = await fetch("https://api.stripe.com/v1/checkout/sessions?limit=1", { headers: { authorization: "Bearer " + k } }).catch(() => null); if (!r || !r.ok) return json({ error: "stripekey", status: r ? r.status : 0 }, 400); }
+        s.salesKey = k; s.salesAt = Math.floor(Date.now() / 1000);
+      }
       if (typeof b.senderEmail === "string") s.senderEmail = clip(b.senderEmail, 200);
       if (typeof b.senderName === "string") s.senderName = clip(b.senderName, 80);
       if (typeof b.address === "string") s.address = clip(b.address, 200);
@@ -483,6 +501,64 @@ async function handle(req, url, route, m) {
         d.pages[p].lead = (d.pages[p].lead || 0) + 1;
       }
       return json({ days: out });
+    }
+
+    /* ---- «Hoy»: lo nuevo, tu publicación del día y tus avisos ---- */
+    if (route === "feed" && m === "GET") return json({ items: await readFeed(Number(url.searchParams.get("since")) || Date.now() - 3 * 864e5), now: Date.now() });
+    if (route === "hoy" && m === "GET") {
+      const ps = store("panel");
+      const [hoy, d] = await Promise.all([ps.get("hoy", { type: "json" }), ps.get("daily", { type: "json" })]);
+      return json({ hoy: hoy || null, making: !!(d && d.making && Date.now() - d.making < 6 * 60000), err: (d && d.err) || "" });
+    }
+    if (route === "hoy" && m === "PUT") {
+      const b = await req.json().catch(() => ({}));
+      const ps = store("panel"), hoy = await ps.get("hoy", { type: "json" });
+      if (!hoy || !hoy.post) return json({ error: "nohoy" }, 404);
+      if (typeof b.done === "boolean") hoy.post.done = b.done ? Date.now() : 0;
+      if (typeof b.caption === "string") hoy.post.texto = String(b.caption).slice(0, 4000);
+      await ps.setJSON("hoy", hoy);
+      // Racha de días publicando
+      if (typeof b.done === "boolean") {
+        const st = (await ps.get("racha", { type: "json" })) || { days: [] };
+        st.days = (st.days || []).filter((x) => x !== hoy.date); if (b.done) st.days.push(hoy.date);
+        st.days = st.days.sort().slice(-400); await ps.setJSON("racha", st);
+      }
+      return json({ ok: true, hoy });
+    }
+    if (route === "hoy-make" && m === "POST") {
+      const s = await getSettings();
+      if (!s.anthropicKey) return json({ error: "noai" }, 409);
+      const b = await req.json().catch(() => ({}));
+      const ps = store("panel"), d = (await ps.get("daily", { type: "json" })) || {};
+      if (d.making && Date.now() - d.making < 6 * 60000) return json({ ok: true, making: true });
+      d.making = Date.now(); d.err = ""; await ps.setJSON("daily", d);
+      const r = await fetch(url.origin + "/api-bg/diario", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pbt: tenant(), k: s.secret, force: "hoy", tz: clip(b.tz, 60), lang: panelLang(), noimg: !!b.noimg }) }).catch(() => null);
+      if (!r || (r.status !== 202 && !r.ok)) { d.making = 0; await ps.setJSON("daily", d); return json({ error: "server" }, 500); }
+      return json({ ok: true, making: true });
+    }
+    if (route === "racha" && m === "GET") return json((await store("panel").get("racha", { type: "json" })) || { days: [] });
+    if (route === "avisos" && m === "GET") {
+      const s = await getSettings(), t = tenant() ? await getTenant(tenant()) : null;
+      return json({ avisos: s.avisos || {}, defEmail: (t && t.email) || s.senderEmail || "", mail: !!(s.brevoKey && s.senderEmail), img: !!s.runwayKey, sales: !!s.salesKey || !tenant() });
+    }
+    if (route === "avisos" && m === "PUT") {
+      const b = await req.json().catch(() => ({}));
+      const s = await getSettings(), a = {};
+      for (const k of ["digest", "lead", "sale", "chat", "img"]) if (typeof b[k] === "boolean") a[k] = b[k];
+      const em = clip(b.email, 200).toLowerCase();
+      if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return json({ error: "email" }, 400);
+      a.email = em; s.avisos = a;
+      await store("panel").setJSON("settings", s);
+      return json({ ok: true });
+    }
+    // Tu zona horaria e idioma (para que el correo de buenos días llegue a tu hora y en tu idioma)
+    if (route === "prefs" && m === "PUT") {
+      const b = await req.json().catch(() => ({}));
+      const s = await getSettings();
+      const tz = clip(b.tz, 60); try { if (tz) new Intl.DateTimeFormat("en", { timeZone: tz }); s.tz = tz || s.tz; } catch (_) {}
+      if (b.lang === "en" || b.lang === "es") s.lang = b.lang;
+      await store("panel").setJSON("settings", s);
+      return json({ ok: true });
     }
 
     if (route === "home" && m === "GET") return json((await store("panel").get("home", { type: "json" })) || {});
