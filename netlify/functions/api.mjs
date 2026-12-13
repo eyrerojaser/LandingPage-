@@ -1,5 +1,5 @@
 // API de tu panel: contraseña, páginas, fotos y suscriptores.
-import { store, tenant, withTenant, sessionTenant, planState, getTenant, panelLang, setPanelLang, EN_RULE } from "../lib/tenant.mjs";
+import { store, tenant, withTenant, sessionTenant, planState, getTenant, panelLang, setPanelLang, EN_RULE, platSettings } from "../lib/tenant.mjs";
 import { saasRoute } from "../lib/saas.mjs";
 import { notify, readFeed } from "../lib/avisos.mjs";
 import { vapid, pushSubs, saveSubs, pushAll } from "../lib/push.mjs";
@@ -556,6 +556,13 @@ async function handle(req, url, route, m) {
       const s = await getSettings(), en = s.lang === "en";
       const n = await pushAll({ title: en ? "🌸 PageBloom alerts are on" : "🌸 Avisos de PageBloom activados", body: en ? "This is how your sales, sign-ups and messages will arrive." : "Así te van a llegar tus ventas, registros y mensajes.", tag: "test" });
       return json({ ok: n > 0, sent: n });
+    }
+    // El camino de tus clientas: ventas de los últimos 30 días
+    if (route === "embudo" && m === "GET") {
+      const s = await getSettings();
+      const salesOn = !!s.salesKey || (!tenant() && !!(await platSettings()).stripeKey);
+      const ev = (await readFeed(Date.now() - 30 * 864e5, 2000)).filter((x) => x.k === "sale");
+      return json({ salesOn, sales: ev.length, total: ev.reduce((a, x) => a + (x.amount || 0), 0), cur: (ev[0] || {}).cur || "usd" });
     }
     if (route === "racha" && m === "GET") return json((await store("panel").get("racha", { type: "json" })) || { days: [] });
     if (route === "avisos" && m === "GET") {

@@ -186,6 +186,22 @@ a.btn{text-decoration:none;color:inherit}
 .hoy-pwa{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--soft);border:1px solid var(--line);font-size:14px;margin-bottom:14px}
 .hoy-pwa[hidden]{display:none}.hoy-pwa span:nth-child(2){flex:1}
 .hoy-pwa-x{border:0;background:none;font-size:20px;line-height:1;color:var(--muted);cursor:pointer;padding:4px 6px}
+.emb{margin-bottom:16px;display:grid;gap:14px}
+.emb-head{display:grid;gap:4px}.emb-head div{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.emb-head b{font:400 21px var(--f-head)}.emb-head span{color:var(--muted);font-size:12px}.emb-head p{margin:0;color:var(--muted);font-size:14px}
+.emb-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;counter-reset:none}
+@media (max-width:900px){.emb-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.emb-step{position:relative;display:grid;gap:2px;align-content:start;padding:14px 14px 12px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.emb-step:not(:last-child)::after{content:"→";position:absolute;right:-11px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px;z-index:1}
+@media (max-width:900px){.emb-step:nth-child(2)::after{display:none}}
+.emb-step.weak{border-color:var(--accent);background:var(--soft);box-shadow:0 0 0 1px var(--accent) inset}
+.emb-n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:600;background:var(--line);color:var(--fg);margin-bottom:4px}
+.emb-step.ok .emb-n{background:#2E8B57;color:#fff}.emb-step.weak .emb-n{background:var(--accent);color:#fff}
+.emb-t{font-size:15px}.emb-tools{color:var(--muted);font-size:12px;margin-bottom:6px}
+.emb-big{font:400 28px var(--f-head);line-height:1.1}.emb-lab{font-size:13px}.emb-sub{color:var(--muted);font-size:12px;margin-top:4px}
+.emb-badge{justify-self:start;margin-top:8px;font-size:11px;font-weight:600;letter-spacing:.3px;text-transform:uppercase;color:var(--accent)}
+.emb-fix{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 14px;border-radius:12px;background:var(--soft)}
+.emb-fix p{margin:0;font-size:14px;flex:1;min-width:220px}.emb-fix.good{background:#EAF5EE}
 .hoy-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:16px;align-items:start}
 @media (max-width:980px){.hoy-grid{grid-template-columns:1fr}}
 .hoy-side{display:grid;gap:16px;min-width:0}
@@ -2972,11 +2988,11 @@ function aiErr(e){
 
 /* ---------- menú por categorías ---------- */
 var NAV = [
-  ["Inicio", [["home","Hoy"],["asesor","Business Growth AI"]]],
-  ["Crear", [["pages","Mis páginas"],["popups","Popups"],["videos","Videos"],["designs","Diseños"],["docs","Documentos"]]],
-  ["Crecer", [["coach","Asistente IA"],["plan","Calendario"],["ai","Estrategia IA"]]],
-  ["Vender", [["mail","Correos"],["chatbot","Chatbot"],["subs","Contactos"]]],
-  ["Medir", [["stats","Números"]]]
+  ["Inicio", [["home","Hoy"],["asesor","Business Growth AI"],["ai","Estrategia IA"]]],
+  ["Atraer gente", [["videos","Videos"],["designs","Diseños"],["plan","Calendario"],["coach","Asistente IA"]]],
+  ["Conseguir suscriptoras", [["pages","Mis páginas"],["popups","Popups"],["docs","Documentos"]]],
+  ["Ganar su confianza", [["mail","Correos"],["chatbot","Chatbot"]]],
+  ["Vender", [["subs","Contactos"],["stats","Números"]]]
 ];
 NAV.push(SESS ? ["Mi cuenta", [["miplan","Mi plan"]]] : ["Plataforma", [["plataforma","Mis clientas"]]]);
 var ICONS_NAV = {
@@ -3061,6 +3077,43 @@ function ovToday(){
   });
 }
 function navBadge(k, n){ var b = $("tab-" + k); if (!b) return; var e = b.querySelector(".navbadge"); if (!n){ if (e) e.remove(); return; } if (!e){ e = document.createElement("span"); e.className = "navbadge"; b.appendChild(e); } e.textContent = n > 99 ? "99+" : n; e.setAttribute("aria-label", n + " nuevas"); }
+/* ===== El camino de tus clientas: qué hace PageBloom por tu negocio, con tus números ===== */
+function embudo(st, subs){
+  var box = $("hoy-embudo"); if (!box) return;
+  Promise.all([api("GET", "embudo").catch(function(){ return {}; }), api("GET", "chatbot").catch(function(){ return {}; })]).then(function(r){
+    if (!$("hoy-embudo")) return;
+    var e = r[0] || {}, bot = !!(r[1] && r[1].on), welcome = !!(SET.mail && SET.welcome && SET.welcome.on);
+    var today = todayStr(0), pub = (HOY.racha || []).filter(function(d){ return d > addDays(today, -30); }).length;
+    var conv = st.view ? Math.round(st.lead / st.view * 100) : 0;
+    var weak = st.view < 50 ? 1 : conv < 8 ? 2 : !welcome ? 3 : (e.salesOn ? !e.sales : !st.click) ? 4 : 0;
+    var steps = [
+      {n:1, t:"Te encuentran", tools:"Videos, diseños y calendario", big:st.view, lab:"visitas a tus páginas",
+        sub:pub ? pub + " días publicando este mes" : "Publica con el enlace a tu página",
+        fix:"Muy poca gente te está viendo. Publica todos los días con el enlace a tu página: la publicación de hoy ya está lista.", btn:"Ver la publicación de hoy", go:"hoy"},
+      {n:2, t:"Se registran", tools:"Páginas, popups y freebies", big:st.lead, lab:"se registraron",
+        sub:st.view ? conv + " de cada 100 visitas" : "Todavía sin visitas",
+        fix:"De cada 100 personas que te visitan, se registran " + conv + ". Un popup o un freebie más atractivo puede duplicar eso.", btn:"Crear un popup", go:"popups"},
+      {n:3, t:"Confían en ti", tools:"Correos y chatbot", big:subs || 0, lab:"en tu lista",
+        sub:(welcome ? "Bienvenida activa ✓" : "Bienvenida apagada") + " · " + (bot ? "Chatbot activo ✓" : "Chatbot apagado"),
+        fix:"Las que se registran no reciben nada de ti y se olvidan. Activa tu correo de bienvenida para que te conozcan desde el primer día.", btn:"Activar la bienvenida", go:"mail"},
+      {n:4, t:"Te compran", tools:"Ventas y números", big:e.salesOn ? e.sales : st.click, lab:e.salesOn ? "ventas" : "clics en «Comprar»",
+        sub:e.salesOn ? (e.sales ? "" : "Sin ventas este mes") : "Conecta Stripe para ver tus ventas", subH:e.salesOn && e.sales ? "<span class='notr'>" + esc(moneyTxt(e.total, e.cur)) + "</span> <span>en 30 días</span>" : "",
+        fix:"Ya tienes gente en tu lista, pero no te están comprando. Mándales un correo con tu oferta.", btn:"Escribir el correo", go:"mail"}
+    ];
+    var h = "<div class='emb-head'><div><b>El camino de tus clientas</b><span>Últimos 30 días</span></div><p>PageBloom hace todo el camino: que te encuentren, que se registren, que confíen en ti y que te compren.</p></div><ol class='emb-steps'>";
+    steps.forEach(function(s){
+      h += "<li class='emb-step" + (s.n === weak ? " weak" : s.n < weak || !weak ? " ok" : "") + "'><span class='emb-n'>" + s.n + "</span><b class='emb-t'>" + esc(s.t) + "</b><small class='emb-tools'>" + esc(s.tools) + "</small>" +
+        "<span class='emb-big'>" + esc(String(s.big)) + "</span><span class='emb-lab'>" + esc(s.lab) + "</span><small class='emb-sub'>" + (s.subH || esc(s.sub)) + "</small>" +
+        (s.n === weak ? "<span class='emb-badge'>Aquí se atora</span>" : "") + "</li>";
+    });
+    h += "</ol>";
+    var w = steps[weak - 1];
+    h += w ? "<div class='emb-fix'><p><b>Lo que más te ayuda ahora:</b> <span>" + esc(w.fix) + "</span></p><button class='btn primary sm' type='button' id='emb-go'>" + esc(w.btn) + "</button></div>" :
+      "<div class='emb-fix good'><p><b>Todo tu camino está funcionando.</b> <span>Sigue publicando todos los días para que lleguen más personas.</span></p></div>";
+    box.innerHTML = h;
+    if ($("emb-go")) $("emb-go").onclick = function(){ if (w.go === "hoy"){ var p = $("hoy-post"); if (p) p.scrollIntoView({behavior:"smooth", block:"start"}); } else showTab(w.go); };
+  });
+}
 /* ===== HOY: tu publicación lista, tus 3 tareas y lo nuevo, al momento ===== */
 var HOY = {data:null, err:"", making:false, poll:0, feed:null, racha:[]};
 function hoySince(){ return Number(store("lp-feed-at")) || Date.now() - 3 * 864e5; }
@@ -3284,7 +3337,7 @@ function renderOverview(){
   var hour = new Date().getHours(), hello = hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
   var first = String((typeof HOME !== "undefined" && HOME && HOME.name) || SET.senderName || "").split(" ")[0];
   v.innerHTML = "<div class='home-head'><div><h2><span>" + hello + "</span>" + (first ? ", <span class='notr'>" + esc(first) + "</span>" : "") + "</h2><p class='notr'>" + esc(cap1(new Date().toLocaleDateString(PLANG === "en" ? "en-US" : "es", {weekday:"long", day:"numeric", month:"long"}))) + "</p></div><div style='display:flex;gap:8px;flex-wrap:wrap'><button class='btn' type='button' id='ov-avisos'>🔔 Avisos</button><button class='btn primary' type='button' id='ov-new'>+ Nueva página</button></div></div>" +
-    "<div class='hoy-pwa' id='hoy-pwa' hidden></div><div class='hoy-grid'><section class='box hoy-post' id='hoy-post' aria-label='Tu publicación de hoy'><div class='hoy-ph'><p>Cargando…</p></div></section>" +
+    "<div class='hoy-pwa' id='hoy-pwa' hidden></div><section class='box emb' id='hoy-embudo' aria-label='El camino de tus clientas'><p class='hoy-empty'>Cargando…</p></section><div class='hoy-grid'><section class='box hoy-post' id='hoy-post' aria-label='Tu publicación de hoy'><div class='hoy-ph'><p>Cargando…</p></div></section>" +
     "<div class='hoy-side'><section class='box'><b>Tus 3 tareas de hoy</b><div id='hoy-tasks' class='hoy-tasks'><p class='hoy-empty'>Cargando…</p></div></section>" +
     "<section class='box'><div style='display:flex;justify-content:space-between;align-items:center;gap:8px'><b>Lo nuevo</b><small style='color:var(--muted)'>Últimos 3 días</small></div><div id='hoy-feed' class='hoy-feed'><p class='hoy-empty'>Cargando…</p></div></section></div></div>" +
     "<div id='ov-body'></div>";
@@ -3296,7 +3349,7 @@ function renderOverview(){
   hoyFeed();
   Promise.all([loadStats30(), subsCount(), PLAN ? Promise.resolve({items:PLAN}) : api("GET", "plan").catch(function(){ return {items:[]}; })]).then(function(res){
     var st = res[0].tot, subs = res[1] || 0; PLAN = PLAN || (res[2].items || []).map(fixItem);
-    hoyTasks();
+    hoyTasks(); embudo(st, subs);
     var pct = st.view ? Math.round(st.lead / st.view * 1000) / 10 + "%" : "—";
     var h = "<h3 class='hoy-h3'>Tu negocio en 30 días</h3><div class='kpis'>" +
       "<div class='kpi'><b>" + subs + "</b><span>Suscriptoras en tu lista</span></div>" +
