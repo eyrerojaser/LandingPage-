@@ -448,6 +448,18 @@ table.num small{color:var(--muted)}
 .cal-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
 .ci-form{display:grid;gap:14px}
 .ci-l{display:block;font-size:14px;font-weight:500;margin-bottom:6px}
+.cr-steps{list-style:none;display:flex;gap:10px;margin:0;padding:0;flex-wrap:wrap}
+.cr-steps li{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:15px;margin-right:10px}
+.cr-steps i{font-style:normal;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);font-size:13px;font-weight:600}
+.cr-steps .on{color:var(--fg);font-weight:600}.cr-steps .on i{background:var(--fg);color:var(--panel);border-color:var(--fg)}.cr-steps .ok i{background:var(--soft);color:var(--accent);border-color:var(--accent)}
+.cr-box{max-width:720px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}.cr-box .co-ask input{min-width:0;flex:1}.cr-box .photo-msg:empty{display:none}.cr-box input[type=date]{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--fg)}.cr-q{display:block;margin-bottom:8px}.cr-title{margin:0}
+.cr-big button{font-size:16px;padding:11px 18px}
+.cr-hook{background:var(--soft);border-radius:14px;padding:16px 18px;display:grid;gap:8px;justify-items:start}.cr-hook small{color:var(--muted)}.cr-hook p{margin:0;font-size:21px;line-height:1.35;font-weight:500}
+.cr-ul{margin:0;padding-left:20px;display:grid;gap:5px}.cr-acts{display:flex;gap:8px;flex-wrap:wrap}
+.cr-days{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:8px}
+.cr-days button{font:inherit;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:10px 6px;display:grid;gap:2px;justify-items:center;cursor:pointer}
+.cr-days b{font-size:13px;font-weight:500}.cr-days span{font-size:21px;font-weight:600}.cr-days small{color:var(--muted)}.cr-days button[aria-pressed="true"]{border-color:var(--accent);background:var(--soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.cr-done{display:grid;gap:12px;justify-items:center;text-align:center;padding:16px 0}.cr-done>span{width:52px;height:52px;border-radius:50%;background:var(--soft);color:var(--accent);display:grid;place-items:center;font-size:24px}.cr-done h3,.cr-done p{margin:0}.cr-done .cr-acts{justify-content:center}
 .ci-types{display:flex;flex-wrap:wrap;gap:6px}
 .ci-types button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:999px;padding:7px 12px;cursor:pointer}
 .ci-types button[aria-pressed="true"]{border-color:var(--c);background:color-mix(in srgb,var(--c) 16%,var(--panel));box-shadow:inset 0 0 0 1px var(--c);font-weight:600}
@@ -2988,14 +3000,16 @@ function aiErr(e){
 
 /* ---------- menú por categorías ---------- */
 var NAV = [
-  ["Inicio", [["home","Hoy"],["asesor","Business Growth AI"],["ai","Estrategia IA"]]],
-  ["Atraer gente", [["videos","Videos"],["designs","Diseños"],["plan","Calendario"],["coach","Asistente IA"]]],
+  ["Inicio", [["home","Hoy"],["crear","Crear contenido"],["asesor","Business Growth AI"]]],
+  ["Atraer gente", [["videos","Videos"],["designs","Diseños"],["plan","Calendario"]]],
   ["Conseguir suscriptoras", [["pages","Mis páginas"],["popups","Popups"],["docs","Documentos"]]],
   ["Ganar su confianza", [["mail","Correos"],["chatbot","Chatbot"]]],
-  ["Vender", [["subs","Contactos"],["stats","Números"]]]
+  ["Vender", [["subs","Contactos"],["stats","Números"]]],
+  ["Más herramientas", [["coach","Asistente IA"],["ai","Estrategia IA"]]]
 ];
 NAV.push(SESS ? ["Mi cuenta", [["miplan","Mi plan"]]] : ["Plataforma", [["plataforma","Mis clientas"]]]);
 var ICONS_NAV = {
+  crear:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   home:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   pages:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
   designs:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/>',
@@ -3033,7 +3047,7 @@ NAV.forEach(function(g){ g[1].forEach(function(it){ TABS.push(it); }); });
   var pages = document.createElement("div"); pages.id = "view-pages"; pages.style.cssText = "display:grid;gap:22px";
   pages.appendChild(inner.querySelector(".home-head")); pages.appendChild($("grid"));
   main.appendChild(pages);
-  ["home","asesor","designs","docs","stats","plan","coach","popups","videos","chatbot","mail","subs","ai","miplan","plataforma"].forEach(function(k){ var v = document.createElement("div"); v.id = "view-" + k; v.hidden = true; v.style.cssText = "display:grid;gap:18px"; main.appendChild(v); });
+  ["home","crear","asesor","designs","docs","stats","plan","coach","popups","videos","chatbot","mail","subs","ai","miplan","plataforma"].forEach(function(k){ var v = document.createElement("div"); v.id = "view-" + k; v.hidden = true; v.style.cssText = "display:grid;gap:18px"; main.appendChild(v); });
   inner.appendChild(nav); inner.appendChild(main);
   inner.classList.add("with-nav");
   var lb = $("leads-btn"); if (lb) lb.hidden = true;
@@ -3050,6 +3064,7 @@ function showTab(k){
   if (k === "plataforma") renderPlataforma();
   if (document.body.classList.contains("pb-locked") && k !== "miplan"){ showTab("miplan"); return; }
   if (k === "plan") renderPlan();
+  if (k === "crear") renderCrear();
   if (k === "coach") renderCoach();
   if (k === "asesor") renderAsesor();
   if (k === "popups") renderPopups();
@@ -3357,7 +3372,7 @@ function renderOverview(){
       "<div class='kpi'><b>" + pct + "</b><span>Se registran de cada 100 visitas</span></div>" +
       "<div class='kpi'><b>" + st.click + "</b><span>Clics en «Comprar» · 30 días</span></div></div>";
     h += "<div class='ov-today' id='ov-today'></div>";
-    h += "<div style='display:flex;gap:8px;flex-wrap:wrap'><button class='btn sm primary' type='button' data-go='coach'>✨ Preparar un guion</button><button class='btn sm' type='button' data-go='plan'>Calendario</button><button class='btn sm' type='button' data-go='designs'>Diseñar una imagen</button><button class='btn sm' type='button' data-go='mail'>Escribir un correo</button><button class='btn sm' type='button' data-go='stats'>Ver números</button></div>";
+    h += "<div style='display:flex;gap:8px;flex-wrap:wrap'><button class='btn sm primary' type='button' data-go='crear'>✨ Crear contenido</button><button class='btn sm' type='button' data-go='plan'>Calendario</button><button class='btn sm' type='button' data-go='designs'>Diseñar una imagen</button><button class='btn sm' type='button' data-go='mail'>Escribir un correo</button><button class='btn sm' type='button' data-go='stats'>Ver números</button></div>";
     $("ov-body").innerHTML = h;
     ovToday();
     $("ov-body").querySelectorAll("[data-go]").forEach(function(b){ b.onclick = function(){ showTab(b.getAttribute("data-go")); }; });
@@ -4695,6 +4710,94 @@ function planAI(){
       };
     }, function(e){ btn.disabled = false; btn.textContent = "✨ Armar mi calendario"; $("pa-msg").textContent = aiErr(e); if (e && e.code === "noai") openConnections("Conecta la IA para que te arme el calendario."); });
   };
+}
+
+/* ================= CREAR CONTENIDO: tema → tu post → qué día ================= */
+var CR = {step:1, biz:"", topic:"", fmt:"reel", post:null, hook:0, used:[], day:"", savedDay:""}, CRBUSY = false;
+try{ var cr0 = JSON.parse(store("lp-crear") || "null"); if (cr0) Object.keys(cr0).forEach(function(k){ CR[k] = cr0[k]; }); }catch(_){}
+var CRFMT = [["reel","Video corto","🎬"],["post","Post o carrusel","🖼️"],["story","Historias","⭕"]];
+function crSave(){ store("lp-crear", JSON.stringify(CR)); }
+function crBiz(){ return (ADV && ADV.biz || []).filter(function(z){ return z.name; }); }
+function crPicked(){ return crBiz().filter(function(z){ return z.id === CR.biz; })[0] || null; }
+function crHook(){ var p = CR.post; return p ? p.ganchos[CR.hook % p.ganchos.length] : ""; }
+function crScript(){ var p = CR.post; return "FRASE PARA EMPEZAR\n" + crHook() + "\n\n" + (CR.fmt === "reel" ? "QUÉ GRABAR" : "QUÉ MOSTRAR") + "\n" + p.grabar.map(function(x){ return "• " + x; }).join("\n") + "\n\nTEXTO PARA PUBLICAR\n" + p.texto; }
+function crPrompt(change){
+  var z = crPicked(), F = CRFMT.filter(function(f){ return f[0] === CR.fmt; })[0] || CRFMT[0];
+  var ctx = z ? "El contenido es SOLO sobre este negocio (no menciones mis otros negocios):\n" + ADV_BIZF.filter(function(f){ return ["name","what","where","client","pains","worked"].indexOf(f[0]) >= 0 && z[f[0]]; }).map(function(f){ return "- " + f[1] + ": " + String(z[f[0]]).slice(0, 900); }).join("\n") : "Mi negocio (para conocer mi estilo y mi público; céntrate en el tema que te doy):\n" + profileText();
+  return ctx + "\n\n" + (CR.topic ? "Lo que quiero contar: " + CR.topic : "Elige tú un tema concreto que mi público quiera ver.") + "\nFormato: " + F[1] + ".\n" +
+    (change ? "Este es el contenido que me preparaste:\n" + JSON.stringify(CR.post) + "\nCámbialo así: " + change + "\n" : CR.used.length ? "Dame un tema distinto a estos: " + CR.used.slice(-8).join("; ") + ".\n" : "") +
+    "Hazlo corto y fácil. No me des un guion: yo hablo con mis propias palabras después de la primera frase. No inventes precios, cifras, resultados, testimonios ni historias mías que no te haya contado. Escribe en el idioma de mi negocio; si no lo sabes, en español.\n" +
+    "Devuelve JSON: {\"titulo\":\"(tema, máx 60 caracteres)\",\"ganchos\":[\"(3 primeras frases distintas, naturales, máx 15 palabras cada una)\"],\"grabar\":[\"(2 o 3 cosas muy concretas que " + (CR.fmt === "reel" ? "grabo con el teléfono" : "muestro en cada imagen") + ", máx 15 palabras cada una)\"],\"texto\":\"(texto para publicar, máx 45 palabras, con una pregunta o invitación al final y 3 hashtags)\"}";
+}
+function crMake(change){
+  if (CRBUSY) return;
+  CRBUSY = true; renderCrear();
+  runAI({prompt:crPrompt(change), max:1200, mode:"coach"}).then(function(r){
+    CRBUSY = false;
+    var arr = function(x){ return (Array.isArray(x) ? x : x ? [x] : []).map(function(y){ return String(y).trim(); }).filter(Boolean); };
+    var g = arr(r && r.ganchos).slice(0, 3);
+    if (!g.length || !r.texto){ renderCrear("No salió bien esta vez. Pulsa otra vez."); return; }
+    CR.post = {titulo:String(r.titulo || CR.topic || g[0]).slice(0, 90), ganchos:g, grabar:arr(r.grabar).slice(0, 3), texto:String(r.texto)};
+    CR.hook = 0; CR.step = 2; CR.used = CR.used.concat([CR.post.titulo]).slice(-12); crSave(); renderCrear(); if (curTab === "crear") window.scrollTo(0, 0);
+  }, function(e){ CRBUSY = false; renderCrear(aiErr(e)); if (e && e.code === "noai") openConnections("Conecta la IA para crear tu contenido."); });
+}
+function renderCrear(err){
+  var v = $("view-crear"); if (!v) return;
+  if (!authed){ v.innerHTML = "<p>Entra con tu contraseña.</p>"; return; }
+  if (!ADV){ v.innerHTML = "<p>Cargando…</p>"; advLoad().then(function(){ renderCrear(err); }); return; }
+  if (CR.step > 1 && !CR.post) CR.step = 1;
+  if (CR.biz && !crPicked()) CR.biz = "";
+  var h = "<div class='home-head'><div><h2>Crear contenido</h2><p>Escoge el tema, aprueba tu post y elige el día.</p></div></div>" +
+    "<ol class='cr-steps'>" + ["Tema","Tu post","Día"].map(function(t, i){ var n = i + 1, on = n === Math.min(CR.step, 3) && CR.step < 4; return "<li class='" + (on ? "on" : n < CR.step ? "ok" : "") + "'" + (on ? " aria-current='step'" : "") + "><i>" + (n < CR.step ? "✓" : n) + "</i><span>" + t + "</span></li>"; }).join("") + "</ol><section class='box cr-box'>";
+  var msg = "<div class='photo-msg' id='cr-msg' role='status'>" + esc(err || "") + "</div>";
+  if (CRBUSY) h += "<div class='hoy-ph'><div class='hoy-spin' aria-hidden='true'></div><b>Preparando tu post…</b><p>Tarda unos segundos.</p></div>";
+  else if (CR.step === 1){
+    var bz = crBiz();
+    h += (bz.length ? "<div><b class='cr-q'>¿De qué es?</b><div class='ci-types cr-big'>" + bz.map(function(z){ return "<button type='button' class='notr' data-crb='" + esc(z.id) + "' aria-pressed='" + (z.id === CR.biz) + "' style='--c:var(--accent)'>" + esc(z.name) + "</button>"; }).join("") + "</div></div>" : "") +
+      "<div class='f'><label for='cr-topic'>" + (bz.length ? "¿Qué quieres contar? (opcional)" : "¿Qué quieres contar?") + "</label><textarea id='cr-topic' rows='2' placeholder='Si lo dejas vacío, yo te busco el tema'>" + esc(CR.topic) + "</textarea></div>" +
+      "<div class='ci-types'>" + CRFMT.map(function(f){ return "<button type='button' data-crf='" + f[0] + "' aria-pressed='" + (f[0] === CR.fmt) + "' style='--c:var(--accent)'>" + f[2] + " <span>" + f[1] + "</span></button>"; }).join("") + "</div>" + msg +
+      "<div class='cr-acts'><button class='btn primary' type='button' id='cr-go'>✨ Hacer mi post</button></div>";
+  } else if (CR.step === 2){
+    var p = CR.post;
+    h += "<h3 class='notr cr-title'>" + esc(p.titulo) + "</h3><div class='cr-hook'><small>Empieza diciendo</small><p class='notr'>«" + esc(crHook()) + "»</p>" + (p.ganchos.length > 1 ? "<button class='btn sm' type='button' id='cr-hook'>Otra frase</button>" : "") + "</div>" +
+      (p.grabar.length ? "<div><b class='cr-q'>" + (CR.fmt === "reel" ? "Qué grabar" : "Qué mostrar") + "</b><ul class='cr-ul notr'>" + p.grabar.map(function(x){ return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>" : "") +
+      "<div class='f'><label for='cr-text'>Texto para publicar</label><textarea id='cr-text' rows='5'>" + esc(p.texto) + "</textarea></div>" +
+      "<div class='co-ask'><input type='text' id='cr-ch' placeholder='¿Quieres cambiar algo? Ej.: más corto' aria-label='¿Quieres cambiar algo?'><button class='btn sm' type='button' id='cr-chb'>Cambiar</button></div>" + msg +
+      "<div class='cr-acts'><button class='btn primary' type='button' id='cr-ok'>Me gusta, escoger día</button><button class='btn' type='button' id='cr-other'>Dame otro</button><button class='btn' type='button' id='cr-back'>‹ Cambiar tema</button></div>";
+  } else if (CR.step === 3){
+    var t0 = todayStr(0); if (!CR.day || CR.day < t0) CR.day = t0;
+    h += "<div><b class='cr-q'>¿Qué día lo publicas?</b><div class='cr-days'>" + [0,1,2,3,4,5,6].map(function(i){ var d = addDays(t0, i), n = PLAN ? itemsOn(d).length : 0; return "<button type='button' data-crd='" + d + "' aria-pressed='" + (d === CR.day) + "'><b>" + (i === 0 ? "Hoy" : i === 1 ? "Mañana" : esc(cap1(dOf(d).toLocaleDateString(PLANG === "en" ? "en-US" : "es", {weekday:"long"})))) + "</b><span>" + Number(d.slice(8)) + "</span><small>" + (n ? n + (n === 1 ? " cosa" : " cosas") : "Libre") + "</small></button>"; }).join("") + "</div></div>" +
+      "<div class='f' style='max-width:220px'><label for='cr-date'>Otro día</label><input type='date' id='cr-date' min='" + t0 + "' value='" + esc(CR.day) + "'></div>" + msg +
+      "<div class='cr-acts'><button class='btn primary' type='button' id='cr-save'>Guardar en mi calendario</button><button class='btn' type='button' id='cr-back2'>‹ Volver al post</button></div>";
+  } else {
+    h += "<div class='cr-done'><span aria-hidden='true'>✓</span><h3>Listo, ya está en tu calendario</h3><p><b class='notr'>" + esc(CR.post.titulo) + "</b><br><span class='notr'>" + esc(cap1(dOf(CR.savedDay).toLocaleDateString(PLANG === "en" ? "en-US" : "es", {weekday:"long", day:"numeric", month:"long"}))) + "</span></p><div class='cr-acts'><button class='btn primary' type='button' id='cr-new'>Hacer otro</button><button class='btn' type='button' id='cr-copy'>Copiar texto</button><button class='btn' type='button' id='cr-cal'>Ver calendario</button></div></div>";
+  }
+  v.innerHTML = h + "</section>";
+  if (CRBUSY) return;
+  var on = function(id, fn){ var e = $(id); if (e) e.onclick = fn; }, go = function(n){ CR.step = n; crSave(); renderCrear(); window.scrollTo(0, 0); };
+  v.querySelectorAll("[data-crb]").forEach(function(b){ b.onclick = function(){ var id = b.getAttribute("data-crb"); CR.biz = CR.biz === id ? "" : id; crSave(); renderCrear(); }; });
+  v.querySelectorAll("[data-crf]").forEach(function(b){ b.onclick = function(){ CR.fmt = b.getAttribute("data-crf"); crSave(); renderCrear(); }; });
+  v.querySelectorAll("[data-crd]").forEach(function(b){ b.onclick = function(){ CR.day = b.getAttribute("data-crd"); crSave(); renderCrear(); }; });
+  if ($("cr-topic")) $("cr-topic").oninput = function(){ CR.topic = $("cr-topic").value.trim().slice(0, 1000); crSave(); };
+  if ($("cr-text")) $("cr-text").oninput = function(){ CR.post.texto = $("cr-text").value; crSave(); };
+  if ($("cr-date")) $("cr-date").onchange = function(){ if ($("cr-date").value){ CR.day = $("cr-date").value; crSave(); renderCrear(); } };
+  on("cr-go", function(){ if (!CR.biz && !CR.topic){ $("cr-msg").textContent = crBiz().length ? "Escoge un tema o escribe qué quieres contar." : "Escribe qué quieres contar."; return; } crMake(); });
+  on("cr-hook", function(){ CR.hook++; crSave(); renderCrear(); });
+  on("cr-other", function(){ crMake(); });
+  var change = function(){ var c = $("cr-ch").value.trim(); if (!c){ $("cr-ch").focus(); return; } crMake(c.slice(0, 500)); };
+  on("cr-chb", change); if ($("cr-ch")) $("cr-ch").onkeydown = function(e){ if (e.key === "Enter") change(); };
+  on("cr-back", function(){ go(1); }); on("cr-back2", function(){ go(2); });
+  on("cr-ok", function(){ go(3); if (!PLAN) loadPlan().then(function(){ if (CR.step === 3) renderCrear(); }, function(){}); });
+  on("cr-save", function(){
+    var b = $("cr-save"); b.disabled = true; b.textContent = "Guardando…";
+    loadPlan().then(function(){
+      PLAN.push(fixItem({id:newId(), date:CR.day, time:"", type:CR.fmt, page:"", title:CR.post.titulo, script:crScript(), status:"prep"}));
+      return api("PUT", "plan", {items:PLAN}).catch(function(e){ PLAN.pop(); throw e; });
+    }).then(function(){ CR.savedDay = CR.day; CAL.sel = CR.day; CAL.ym = CR.day.slice(0, 7); CR.topic = ""; go(4); }, function(e){ renderCrear(apiError(e)); });
+  });
+  on("cr-new", function(){ CR.post = null; go(1); });
+  on("cr-copy", function(){ copyText(CR.post.texto, $("cr-copy")); });
+  on("cr-cal", function(){ showTab("plan"); });
 }
 
 /* ================= ASISTENTE IA (guiones y contenido) ================= */
