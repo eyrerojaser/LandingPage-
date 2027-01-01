@@ -3,6 +3,7 @@ import { store, tenant, withTenant, sessionTenant, planState, getTenant, panelLa
 import { saasRoute } from "../lib/saas.mjs";
 import { notify, readFeed } from "../lib/avisos.mjs";
 import { vapid, pushSubs, saveSubs, pushAll } from "../lib/push.mjs";
+import { mcpRoute, oauthRoute, keysRoute, revokeAll } from "../lib/mcp.mjs";
 // Peticiones de una clienta que ya entró con su correo (su sesión vale como contraseña dentro de su espacio)
 const AUTHED = new WeakSet();
 const tq = () => (tenant() ? "pbt=" + tenant() + "&" : "");
@@ -154,6 +155,9 @@ export default async (req) => {
   const url = new URL(req.url);
   const route = url.pathname.replace(/^\/api\/?/, "").replace(/\/+$/, "");
   const m = req.method;
+  // El conector para tus agentes (Lu, Dot, Claude…)
+  if (route === "mcp") return mcpRoute(req);
+  if (route.startsWith("oauth/")) { const r = await oauthRoute(req, route); if (r) return r; }
   // Plataforma: registro, entrada con correo, plan con Stripe y tu sección «Plataforma»
   const sx = await withTenant("", () => saasRoute(req, url, route, m, { owner: () => checkPass(req) }));
   if (sx) return sx;
@@ -557,6 +561,10 @@ async function handle(req, url, route, m) {
       const n = await pushAll({ title: en ? "🌸 PageBloom alerts are on" : "🌸 Avisos de PageBloom activados", body: en ? "This is how your sales, sign-ups and messages will arrive." : "Así te van a llegar tus ventas, registros y mensajes.", tag: "test" });
       return json({ ok: n > 0, sent: n });
     }
+    /* ---- Conexiones de tus agentes ---- */
+    if (route === "agentes" || route.startsWith("agentes/")) { const r = await keysRoute(route, m, req, tenant()); if (r) return r; }
+    if (route === "agentes-revocar" && m === "POST") return json({ ok: true, n: await revokeAll(tenant()) });
+
     /* ---- Mis negocios: todos tus sitios en un solo lugar ---- */
     if (route === "negocios" && m === "GET") {
       const ps = store("panel");

@@ -202,6 +202,11 @@ a.btn{text-decoration:none;color:inherit}
 .emb-badge{justify-self:start;margin-top:8px;font-size:11px;font-weight:600;letter-spacing:.3px;text-transform:uppercase;color:var(--accent)}
 .emb-fix{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 14px;border-radius:12px;background:var(--soft)}
 .emb-fix p{margin:0;font-size:14px;flex:1;min-width:220px}.emb-fix.good{background:#EAF5EE}
+.ag-box{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 14px;border-radius:12px;background:var(--soft);border:1px solid var(--line)}
+.ag-box div{display:grid;gap:2px}.ag-box small{color:var(--muted)}
+.ag-how{border:1px solid var(--line);border-radius:12px;padding:10px 14px}.ag-how summary{cursor:pointer}.ag-how ol{margin:8px 0 0;padding-left:20px;line-height:1.55;font-size:14px}
+.ag-key{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.ag-new{margin-top:10px;padding:10px 12px;border-radius:10px;background:#EAF5EE}
 .mat-up{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:2px dashed var(--line)}
 .mat-up.over{border-color:var(--accent);background:var(--soft)}
 .mat-upl{display:grid;gap:2px}.mat-upl small{color:var(--muted)}
@@ -3227,6 +3232,32 @@ function negEdit(id){
   };
   if ($("ng-del")) $("ng-del").onclick = function(){ var b = $("ng-del"); if (b.dataset.sure !== "1"){ b.dataset.sure = "1"; b.textContent = tr("¿Seguro? Pulsa otra vez"); return; } NEG = NEG.filter(function(x){ return x.id !== id; }); negSave().then(function(){ closeModal(); renderNegocios(); }); };
 }
+/* ===== Conectar tus agentes (Lu en Meta Muse, Dot en ChatGPT, Claude…) ===== */
+function openAgentes(){
+  var mcp = location.origin + "/api/mcp";
+  api("GET", "agentes").then(function(d){
+    var keys = d.keys || [];
+    openModal("Conectar mis agentes",
+      "<div style='display:grid;gap:16px'>" +
+      "<p style='margin:0'>Con esta conexión, tus agentes toman tu material, ven tu calendario y tus números, y te guardan aquí las publicaciones que preparan.</p>" +
+      "<div class='f'><label for='ag-url'>Dirección del conector</label><div style='display:flex;gap:8px'><input type='text' id='ag-url' readonly value='" + esc(mcp) + "' class='notr' style='flex:1'><button class='btn sm' type='button' id='ag-copy'>Copiar</button></div></div>" +
+      "<details class='ag-how' open><summary><b>Dot (ChatGPT)</b></summary><ol><li>En la computadora, entra a <b>chatgpt.com</b> → <b>Plugins</b> → <b>+</b> → <b>Add custom MCP server</b>.</li><li>Nombre: <b>PageBloom</b>. Pega la dirección del conector. En autenticación elige <b>OAuth</b>.</li><li>Te sale una pantalla de PageBloom: pon tu contraseña y toca <b>Dar permiso</b>.</li><li>Listo: tu Dot ya puede usar PageBloom. Dile, por ejemplo: «toma el material nuevo de PageBloom y prepárame la publicación».</li></ol></details>" +
+      "<details class='ag-how'><summary><b>Lu (Meta Muse)</b></summary><ol><li>En Muse, ve a los conectores y elige <b>agregar un conector propio</b> (custom connector). También le puedes decir a Lu: «agrega este conector» y pegarle la dirección.</li><li>Pega la dirección del conector.</li><li>Si te sale la pantalla de PageBloom, pon tu contraseña y toca <b>Dar permiso</b>. Si Muse te pide una <b>clave</b>, crea una abajo y pégala.</li></ol></details>" +
+      "<div class='f'><label>Claves de conexión</label><small>Solo si un agente te pide una clave en lugar de la pantalla de permiso. Cada clave se ve una sola vez.</small>" +
+      "<div id='ag-keys' style='display:grid;gap:6px;margin-top:6px'>" + (keys.length ? keys.map(function(k){ return "<div class='ag-key'><span><b class='notr'>" + esc(k.name) + "</b> <small class='notr'>…" + esc(k.tail) + "</small></span><button class='btn sm' type='button' data-agdel='" + esc(k.id) + "'>Quitar</button></div>"; }).join("") : "<small>Todavía no tienes claves.</small>") + "</div>" +
+      "<div style='display:flex;gap:8px;margin-top:8px'><input type='text' id='ag-name' placeholder='" + esc(tr("¿Para quién? Ej.: Lu")) + "' style='flex:1'><button class='btn sm primary' type='button' id='ag-new'>Crear clave</button></div><div id='ag-out'></div></div>" +
+      "<div style='border-top:1px solid var(--line);padding-top:12px'><button class='btn sm' type='button' id='ag-revoke'>Quitar el permiso a todos los agentes</button><div class='photo-msg' id='ag-msg' role='status'></div></div></div>");
+    $("ag-copy").onclick = function(){ var b = this; (navigator.clipboard ? navigator.clipboard.writeText(mcp) : Promise.reject()).then(function(){ b.textContent = tr("Copiado ✓"); }, function(){ $("ag-url").select(); }); };
+    document.querySelectorAll("[data-agdel]").forEach(function(b){ b.onclick = function(){ if (b.dataset.sure !== "1"){ b.dataset.sure = "1"; b.textContent = tr("¿Seguro?"); return; } api("DELETE", "agentes/" + b.getAttribute("data-agdel")).then(openAgentes); }; });
+    $("ag-new").onclick = function(){
+      api("POST", "agentes", {name:$("ag-name").value.trim() || "Agente"}).then(function(r){
+        $("ag-out").innerHTML = "<div class='ag-new'><p style='margin:0 0 6px'><b>Tu clave nueva.</b> <span>Cópiala ahora: no se vuelve a mostrar.</span></p><div style='display:flex;gap:8px'><input type='text' readonly value='" + esc(r.key) + "' id='ag-k' class='notr' style='flex:1'><button class='btn sm' type='button' id='ag-kc'>Copiar</button></div></div>";
+        $("ag-kc").onclick = function(){ var b = this; (navigator.clipboard ? navigator.clipboard.writeText(r.key) : Promise.reject()).then(function(){ b.textContent = tr("Copiado ✓"); }, function(){ $("ag-k").select(); }); };
+      }, function(e){ $("ag-out").textContent = e && e.code === "max" ? tr("Ya tienes 10 claves. Quita alguna primero.") : apiError(e); });
+    };
+    $("ag-revoke").onclick = function(){ var b = this; if (b.dataset.sure !== "1"){ b.dataset.sure = "1"; b.textContent = tr("¿Seguro? Tendrás que volver a conectarlos"); return; } api("POST", "agentes-revocar").then(function(){ $("ag-msg").textContent = tr("Listo ✓ Ningún agente puede entrar hasta que lo vuelvas a conectar."); b.hidden = true; }); };
+  }, function(e){ status(apiError(e), "err"); });
+}
 /* ===== MI MATERIAL: tus fotos y videos, por negocio ===== */
 var MAT = null, MATF = "", MATNEG = "";
 function matLoad(){ return Promise.all([api("GET", "material"), NEG ? Promise.resolve({items:NEG}) : api("GET", "negocios")]).then(function(r){ MAT = r[0].items || []; NEG = r[1].items || []; }); }
@@ -3236,7 +3267,7 @@ function renderMaterial(msg){
   if (!MAT){ v.innerHTML = "<p>Cargando…</p>"; matLoad().then(function(){ renderMaterial(); }, function(e){ v.innerHTML = "<p>" + esc(apiError(e)) + "</p>"; }); return; }
   var opts = "<option value=''>" + esc(tr("Sin negocio")) + "</option>" + NEG.map(function(n){ return "<option value='" + esc(n.id) + "'" + ((MATNEG || MATF) === n.id ? " selected" : "") + ">" + esc(n.name) + "</option>"; }).join("");
   var list = MAT.filter(function(x){ return !MATF || x.neg === MATF; });
-  var h = "<div class='home-head'><div><h2>Mi material</h2><p>Sube aquí tus fotos y videos. Quedan guardados por negocio, listos para tus publicaciones y para tus agentes.</p></div></div>" +
+  var h = "<div class='home-head'><div><h2>Mi material</h2><p>Sube aquí tus fotos y videos. Quedan guardados por negocio, listos para tus publicaciones y para tus agentes.</p></div><button class='btn' type='button' id='mat-ag'>🤖 Conectar mis agentes</button></div>" +
     "<section class='box mat-up' id='mat-drop'><div class='mat-upl'><b>Subir fotos o videos</b><small>Puedes elegir varios a la vez. Videos de hasta 38 MB.</small></div>" +
     "<div class='mat-upr'><label class='sr' for='mat-neg'>¿De qué negocio?</label><select id='mat-neg' aria-label='" + esc(tr("¿De qué negocio?")) + "'>" + opts + "</select>" +
     "<button class='btn primary' type='button' id='mat-pick'>Elegir archivos</button></div><div class='photo-msg' id='mat-msg' role='status'>" + esc(msg || "") + "</div></section>" +
@@ -3249,6 +3280,7 @@ function renderMaterial(msg){
       "<div class='mat-acts'><a class='btn sm' href='" + esc(x.url) + "' download>Descargar</a><button class='btn sm' type='button' data-matst='" + x.id + "'>" + (x.status === "usado" ? "Marcar nuevo" : "Marcar usado") + "</button><button class='btn sm' type='button' data-matdel='" + x.id + "' aria-label='" + esc(tr("Borrar")) + "'>🗑</button></div></div></article>";
   }).join("") + "</div>" : "<div class='box'><p class='hoy-empty'>" + (MAT.length ? "No hay material de este negocio todavía." : "Todavía no subes nada. Sube tus fotos y videos y aquí quedan, ordenados por negocio.") + "</p></div>";
   v.innerHTML = h;
+  $("mat-ag").onclick = openAgentes;
   $("mat-pick").onclick = function(){ var fi = document.createElement("input"); fi.type = "file"; fi.multiple = true; fi.accept = "image/*,video/mp4,video/quicktime,.mp4,.mov"; fi.onchange = function(){ matUpload([].slice.call(fi.files)); }; fi.click(); };
   var dz = $("mat-drop");
   dz.ondragover = function(e){ e.preventDefault(); dz.classList.add("over"); };
@@ -4424,7 +4456,9 @@ function openConnections(intro){
       "<div class='f'><label for='c-sn'>Tu nombre o marca (como verán tus correos)</label><input type='text' id='c-sn' value='" + esc(SET.senderName) + "' placeholder='Eyre Digital Studio'></div>" +
       "<div class='f'><label for='c-ad'>Dirección postal para el pie de tus correos</label><input type='text' id='c-ad' value='" + esc(SET.address || "") + "' placeholder='Ciudad, estado, código postal, país'><small>En EE. UU. la ley pide una dirección postal en los correos de venta. Puede ser un apartado postal (P.O. Box).</small></div>" +
       "<div class='modal-row' style='justify-content:flex-start'><button class='btn primary' type='button' id='c-save'>Guardar conexiones</button><button class='btn' type='button' id='c-aitest'>Probar la IA</button></div><div id='c-aiout' style='font-size:14px'></div>" +
+      "<div class='ag-box'><div><b>🤖 Tus agentes (Lu, Dot…)</b><small>Deja que tomen tu material y te guarden sus publicaciones aquí.</small></div><button class='btn sm' type='button' id='c-agentes'>Conectar mis agentes</button></div>" +
       "<div class='photo-msg' id='c-msg' role='status'></div></div>");
+    $("c-agentes").onclick = openAgentes;
     $("c-aitest").onclick = function(){
       var b = $("c-aitest"), o = $("c-aiout"); b.disabled = true; o.textContent = "Probando la IA…";
       api("POST", "ai-test").then(function(d){
