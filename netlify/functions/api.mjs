@@ -557,6 +557,48 @@ async function handle(req, url, route, m) {
       const n = await pushAll({ title: en ? "🌸 PageBloom alerts are on" : "🌸 Avisos de PageBloom activados", body: en ? "This is how your sales, sign-ups and messages will arrive." : "Así te van a llegar tus ventas, registros y mensajes.", tag: "test" });
       return json({ ok: n > 0, sent: n });
     }
+    /* ---- Mis negocios: todos tus sitios en un solo lugar ---- */
+    if (route === "negocios" && m === "GET") {
+      const ps = store("panel");
+      let d = await ps.get("negocios", { type: "json" });
+      if (!d && !tenant()) {
+        d = { items: [
+          { id: "eds", name: "Eyre Digital Studio", url: "https://eyredigitalstudio.netlify.app/", links: [] },
+          { id: "queen", name: "Queen Spiritual", url: "https://tarotqueenspiritual.com/", links: [] },
+          { id: "reina", name: "Nació la Reina", url: "https://naciolareina.com/", links: [] },
+        ] };
+        await ps.setJSON("negocios", d);
+      }
+      return json(d || { items: [] });
+    }
+    if (route === "negocios" && m === "PUT") {
+      const b = await req.json().catch(() => ({}));
+      const okUrl = (u) => { try { const x = new URL(String(u || "").trim()); return /^https?:$/.test(x.protocol) ? x.href : ""; } catch (_) { return ""; } };
+      const items = (Array.isArray(b.items) ? b.items : []).slice(0, 30).map((x) => ({
+        id: clip(x.id, 40).replace(/[^\w-]/g, "") || Math.random().toString(36).slice(2, 10),
+        name: clip(x.name, 60), url: okUrl(x.url),
+        links: (Array.isArray(x.links) ? x.links : []).slice(0, 8).map((l) => ({ label: clip(l.label, 40), url: okUrl(l.url) })).filter((l) => l.label && l.url),
+      })).filter((x) => x.name);
+      await store("panel").setJSON("negocios", { items });
+      return json({ ok: true, items });
+    }
+    // ¿Está en línea? ¿Se puede abrir dentro de PageBloom?
+    if (route === "negocios-check" && m === "GET") {
+      const d = (await store("panel").get("negocios", { type: "json" })) || { items: [] };
+      const out = await Promise.all((d.items || []).filter((x) => x.url).map(async (x) => {
+        const t0 = Date.now(), ac = new AbortController(), tm = setTimeout(() => ac.abort(), 8000);
+        try {
+          const r = await fetch(x.url, { redirect: "follow", signal: ac.signal, headers: { "user-agent": "PageBloom/1.0 (+revisión de tu sitio)" } });
+          const xfo = (r.headers.get("x-frame-options") || "").toLowerCase();
+          const fa = ((r.headers.get("content-security-policy") || "").match(/frame-ancestors([^;]*)/i) || [])[1];
+          const frame = !xfo && (!fa || /\*/.test(fa));
+          try { await r.body?.cancel(); } catch (_) {}
+          return { id: x.id, ok: r.ok, status: r.status, ms: Date.now() - t0, frame };
+        } catch (e) { return { id: x.id, ok: false, status: 0, ms: Date.now() - t0, frame: false }; }
+        finally { clearTimeout(tm); }
+      }));
+      return json({ items: out });
+    }
     // El camino de tus clientas: ventas de los últimos 30 días
     if (route === "embudo" && m === "GET") {
       const s = await getSettings();
