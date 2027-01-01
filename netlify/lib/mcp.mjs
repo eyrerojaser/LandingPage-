@@ -105,11 +105,14 @@ export async function oauthRoute(req, route) {
     let rhost = ""; try { const r = new URL(redirect_uri); if (r.protocol === "https:" || /^(localhost|127\.0\.0\.1)$/.test(r.hostname)) rhost = r.hostname; } catch (_) {}
     if (!rhost || (cl && !cl.redirect_uris.includes(redirect_uri))) return page("PageBloom", "<h1>No se puede conectar</h1><p>La dirección de regreso del agente no es válida. Vuelve a intentarlo desde tu agente.</p>");
     if (!code_challenge || code_challenge_method !== "S256") return page("PageBloom", "<h1>No se puede conectar</h1><p>Este agente no usa una conexión segura (PKCE). Vuelve a intentarlo desde tu agente.</p>");
-    const name = (cl && cl.client_name) || "Un agente";
+    const en = /^en/i.test(req.headers.get("accept-language") || "");
+    const T = en ? { t1: " wants to access your PageBloom", can: "It will be able to:", l1: "See your businesses, your media, your calendar and your numbers.", l2: "Save posts to your calendar and new media.", l3: "Mark your media as used.", from: "Connecting from ", rev: ". You can remove access anytime in PageBloom → Account → Connections.", em: "Your email", emh: "(leave empty if you're the owner)", pw: "Your PageBloom password", ok: "Allow", no: "No, cancel", bad: "The email or password doesn't match.", many: "Too many attempts. Wait 15 minutes.", an: "An agent" }
+      : { t1: " quiere entrar a tu PageBloom", can: "Va a poder:", l1: "Ver tus negocios, tu material, tu calendario y tus números.", l2: "Guardar publicaciones en tu calendario y material nuevo.", l3: "Marcar tu material como usado.", from: "Se conecta desde ", rev: ". Puedes quitarle el permiso cuando quieras en PageBloom → Cuenta → Conexiones.", em: "Tu correo", emh: "(déjalo vacío si eres la dueña)", pw: "Tu contraseña de PageBloom", ok: "Dar permiso", no: "No, cancelar", bad: "El correo o la contraseña no coinciden.", many: "Demasiados intentos. Espera 15 minutos.", an: "Un agente" };
+    const name = (cl && cl.client_name) || T.an;
     const hidden = ["client_id", "redirect_uri", "state", "code_challenge", "code_challenge_method", "scope", "resource"].map((k) => '<input type="hidden" name="' + k + '" value="' + esc(q[k] || "") + '">').join("");
-    const form = (err) => page("Conectar con PageBloom", "<h1>" + esc(name) + " quiere entrar a tu PageBloom</h1><p>Va a poder:</p><ul><li>Ver tus negocios, tu material, tu calendario y tus números.</li><li>Guardar publicaciones en tu calendario y material nuevo.</li><li>Marcar tu material como usado.</li></ul><p><small>Se conecta desde " + esc(rhost) + ". Puedes quitarle el permiso cuando quieras en PageBloom → Cuenta → Conexiones.</small></p>" +
+    const form = (err) => page("PageBloom", "<h1>" + esc(name) + T.t1 + "</h1><p>" + T.can + "</p><ul><li>" + T.l1 + "</li><li>" + T.l2 + "</li><li>" + T.l3 + "</li></ul><p><small>" + T.from + esc(rhost) + T.rev + "</small></p>" +
       (err ? '<p class="e">' + esc(err) + "</p>" : "") +
-      '<form method="post" style="display:grid;gap:14px">' + hidden + '<label>Tu correo <small>(déjalo vacío si eres la dueña)</small><input type="email" name="email" autocomplete="username"></label><label>Tu contraseña de PageBloom<input type="password" name="password" required autocomplete="current-password"></label><button type="submit" name="ok" value="1">Dar permiso</button><button type="submit" name="no" value="1" class="x" formnovalidate>No, cancelar</button></form>');
+      '<form method="post" style="display:grid;gap:14px">' + hidden + '<label>' + T.em + ' <small>' + T.emh + '</small><input type="email" name="email" autocomplete="username"></label><label>' + T.pw + '<input type="password" name="password" required autocomplete="current-password"></label><button type="submit" name="ok" value="1">' + T.ok + '</button><button type="submit" name="no" value="1" class="x" formnovalidate>' + T.no + '</button></form>');
     if (m === "GET") return form("");
     const back = new URL(redirect_uri);
     if (q.no) { back.searchParams.set("error", "access_denied"); if (state) back.searchParams.set("state", state); return Response.redirect(back.href, 302); }
@@ -117,9 +120,9 @@ export async function oauthRoute(req, route) {
     const ip = (req.headers.get("x-nf-client-connection-ip") || req.headers.get("x-forwarded-for") || "x").split(",")[0].trim();
     const rk = "rl:oauth:" + (await sha(ip)).slice(0, 24), rl = (await ps.get(rk, { type: "json" }).catch(() => null)) || { n: 0, t: Date.now() };
     if (Date.now() - rl.t > 15 * 60000) { rl.n = 0; rl.t = Date.now(); }
-    if (rl.n >= 10) return form("Demasiados intentos. Espera 15 minutos.");
+    if (rl.n >= 10) return form(T.many);
     const slug = await checkLogin(q.email, q.password);
-    if (!slug) { rl.n++; await ps.setJSON(rk, rl); return form("El correo o la contraseña no coinciden."); }
+    if (!slug) { rl.n++; await ps.setJSON(rk, rl); return form(T.bad); }
     const code = rnd(32);
     await ps.setJSON("ocode:" + (await sha(code)), { slug, client_id, redirect_uri, challenge: code_challenge, exp: Date.now() + 5 * 60000, name });
     back.searchParams.set("code", code); if (state) back.searchParams.set("state", state);
