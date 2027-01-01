@@ -24,7 +24,7 @@ export function wellKnown(req) {
 }
 
 /* ---------- Quién es: la llave que trae el agente ---------- */
-async function whoFromBearer(req) {
+export async function whoFromBearer(req) {
   const h = req.headers.get("authorization") || "";
   const tok = (h.match(/^Bearer\s+(.+)$/i) || [])[1];
   if (!tok) return null;
@@ -183,7 +183,7 @@ async function callTool(name, a, origin) {
     if (a.negocio && !ng) return { error: "No encontré ese negocio.", negocios: list.map((n) => n.name) };
     const est = a.estado || "nuevo";
     const items = (((await ps.get("material", { type: "json" })) || {}).items || []).filter((x) => (!ng || x.neg === ng.id) && (est === "todos" || x.status === est)).slice(0, Math.min(100, a.limite || 40));
-    return { material: items.map((x) => ({ id: x.id, tipo: x.kind === "video" ? "video" : "foto", url: origin + x.url, negocio: (list.find((n) => n.id === x.neg) || {}).name || "", nota: x.note || "", estado: x.status, subido: new Date(x.at).toISOString().slice(0, 10) })) };
+    return { material: items.map((x) => ({ id: x.id, tipo: x.kind === "video" ? "video" : "foto", url: origin + x.url, negocio: (list.find((n) => n.id === x.neg) || {}).name || "", nota: x.note || "", estado: x.status, subido: new Date(x.at).toISOString().slice(0, 10), ...(x.subs ? { subtitulos: String(x.subs).slice(0, 6000), nota_subtitulos: "Lo que dice en el video (subtítulos). Úsalo para escribir la descripción." } : {}), ...(x.from ? { origen: x.from } : {}) })) };
   }
   if (name === "material_marcar") {
     const d = (await ps.get("material", { type: "json" })) || { items: [] }, it = d.items.find((x) => x.id === a.id);

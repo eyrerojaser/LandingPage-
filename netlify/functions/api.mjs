@@ -3,7 +3,7 @@ import { store, tenant, withTenant, sessionTenant, planState, getTenant, panelLa
 import { saasRoute } from "../lib/saas.mjs";
 import { notify, readFeed } from "../lib/avisos.mjs";
 import { vapid, pushSubs, saveSubs, pushAll } from "../lib/push.mjs";
-import { mcpRoute, oauthRoute, keysRoute, revokeAll } from "../lib/mcp.mjs";
+import { mcpRoute, oauthRoute, keysRoute, revokeAll, whoFromBearer } from "../lib/mcp.mjs";
 // Peticiones de una clienta que ya entró con su correo (su sesión vale como contraseña dentro de su espacio)
 const AUTHED = new WeakSet();
 const tq = () => (tenant() ? "pbt=" + tenant() + "&" : "");
@@ -158,6 +158,8 @@ export default async (req) => {
   // El conector para tus agentes (Lu, Dot, Claude…)
   if (route === "mcp") return mcpRoute(req);
   if (route.startsWith("oauth/")) { const r = await oauthRoute(req, route); if (r) return r; }
+  // Tus otras aplicaciones (EDigital Videos…) mandan material con tu clave de conexión
+  if (route.startsWith("ext/")) return extRoute(req, url, route, m);
   // Plataforma: registro, entrada con correo, plan con Stripe y tu sección «Plataforma»
   const sx = await withTenant("", () => saasRoute(req, url, route, m, { owner: () => checkPass(req) }));
   if (sx) return sx;
@@ -176,6 +178,53 @@ export default async (req) => {
   }
   return withTenant(t, () => route0(req, url, route, m));
 };
+/* ---- Material desde tus otras aplicaciones (con clave de conexión) ---- */
+async function extRoute(req, url, route, m) {
+  const cors = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "authorization, content-type", "access-control-max-age": "86400" };
+  const out = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { "content-type": "application/json", "cache-control": "no-store", ...cors } });
+  if (m === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  const who = await whoFromBearer(req);
+  if (!who) return out({ error: "auth" }, 401);
+  return withTenant(who === "@" ? "" : who, async () => {
+    const ps = store("panel");
+    if (route === "ext/hola" && m === "GET") {
+      const items = (((await ps.get("negocios", { type: "json" })) || {}).items || []).filter((n) => n.kind !== "agente");
+      return out({ ok: true, negocios: items.map((n) => ({ id: n.id, name: n.name })) });
+    }
+    if (route === "ext/part" && m === "POST") {
+      const id = url.searchParams.get("id") || "", part = Number(url.searchParams.get("part"));
+      if (!/^[a-z0-9-]{1,90}$/.test(id) || !Number.isInteger(part) || part < 0 || part > 24) return out({ error: "bad" }, 400);
+      const buf = await req.arrayBuffer();
+      if (!buf.byteLength || buf.byteLength > 4_200_000) return out({ error: "size" }, 413);
+      await store("pdfparts").set("x" + id + "-" + part, buf);
+      return out({ ok: true });
+    }
+    if (route === "ext/done" && m === "POST") {
+      const b = await req.json().catch(() => ({}));
+      const id = String(b.id || ""), parts = Number(b.parts);
+      if (!/^[a-z0-9-]{1,90}$/.test(id) || !Number.isInteger(parts) || parts < 1 || parts > 25) return out({ error: "bad" }, 400);
+      const pp = store("pdfparts");
+      const chunks = await Promise.all(Array.from({ length: parts }, (_, i) => pp.get("x" + id + "-" + i, { type: "arrayBuffer" })));
+      if (chunks.some((c) => !c)) return out({ error: "missing" }, 400);
+      const size = chunks.reduce((s, c) => s + c.byteLength, 0), all = new Uint8Array(size); let o = 0;
+      for (const c of chunks) { all.set(new Uint8Array(c), o); o += c.byteLength; }
+      const brand = new TextDecoder().decode(all.slice(4, 12)), webm = all[0] === 0x1a && all[1] === 0x45 && all[2] === 0xdf && all[3] === 0xa3;
+      if (!/^ftyp/.test(brand) && !webm) return out({ error: "notvideo" }, 400);
+      const type = webm ? "video/webm" : /qt/.test(brand) ? "video/quicktime" : "video/mp4";
+      const vid = id.slice(0, 70) + "-" + Date.now().toString(36);
+      await store("video").set(vid, all.buffer, { metadata: { type, size } });
+      await Promise.all(Array.from({ length: parts }, (_, i) => pp.delete("x" + id + "-" + i).catch(() => {})));
+      const path = "/video/" + vid + (webm ? ".webm" : type === "video/quicktime" ? ".mov" : ".mp4");
+      const negs = (((await ps.get("negocios", { type: "json" })) || {}).items || []);
+      const d = (await ps.get("material", { type: "json" })) || { items: [] };
+      const it = { id: "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), url: path, kind: "video", neg: negs.some((n) => n.id === b.neg) ? b.neg : "", name: clip(b.name, 120), note: clip(b.note, 500), subs: String(b.subs || "").slice(0, 20000), from: clip(b.from, 40) || "EDigital Videos", status: "nuevo", at: Date.now() };
+      d.items = [it].concat(d.items || []).slice(0, 1000);
+      await ps.setJSON("material", d);
+      return out({ ok: true, id: it.id, url: path, size });
+    }
+    return out({ error: "notfound" }, 404);
+  });
+}
 async function route0(req, url, route, m) {
   setPanelLang(req.headers.get("x-pb-lang"));
   // Las páginas descargadas y puestas en otra web también pueden enviar registros y visitas a tu panel.

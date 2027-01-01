@@ -3288,7 +3288,7 @@ function renderMaterial(msg){
   h += list.length ? "<div class='mat-grid'>" + list.map(function(x){
     return "<article class='mat-it'><div class='mat-th'>" + (x.kind === "video" ? "<video src='" + esc(x.url) + "#t=0.5' preload='metadata' muted playsinline controls></video>" : "<img src='" + esc(x.url) + "' alt='" + esc(x.name || "") + "' loading='lazy'>") +
       "<span class='mat-st " + x.status + "'>" + (x.status === "usado" ? "Usado" : "Nuevo") + "</span></div>" +
-      "<div class='mat-info'>" + (x.neg ? "<small class='notr'>" + esc(negName(x.neg)) + "</small>" : "") +
+      "<div class='mat-info'>" + (x.neg || x.from || x.subs ? "<small><span class='notr'>" + esc([negName(x.neg), x.from].filter(Boolean).join(" · ")) + "</span>" + (x.subs ? " · <span>📝 con subtítulos</span>" : "") + "</small>" : "") +
       "<input type='text' data-matnote='" + x.id + "' value='" + esc(x.note || "") + "' placeholder='" + esc(tr("¿Para qué es? Ej.: nuevo diseño")) + "' aria-label='" + esc(tr("Nota")) + "'>" +
       "<div class='mat-acts'><a class='btn sm' href='" + esc(x.url) + "' download>Descargar</a><button class='btn sm' type='button' data-matst='" + x.id + "'>" + (x.status === "usado" ? "Marcar nuevo" : "Marcar usado") + "</button><button class='btn sm' type='button' data-matdel='" + x.id + "' aria-label='" + esc(tr("Borrar")) + "'>🗑</button></div></div></article>";
   }).join("") + "</div>" : "<div class='box'><p class='hoy-empty'>" + (MAT.length ? "No hay material de este negocio todavía." : "Todavía no subes nada. Sube tus fotos y videos y aquí quedan, ordenados por negocio.") + "</p></div>";
