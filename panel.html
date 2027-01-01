@@ -3177,9 +3177,15 @@ function embudo(st, subs){
 var NEG = null, NEGCHK = {};
 function negHost(u){ try{ return new URL(u).hostname.replace(/^www\./, ""); }catch(_){ return ""; } }
 function negSave(){ return api("PUT", "negocios", {items:NEG}).then(function(r){ NEG = r.items; }); }
+function negSeed(){
+  var ch = false;
+  if (!NEG.some(function(x){ return x.kind === "agente"; }) && store("lp-agseed") !== "1"){ NEG = [{id:"dot", name:"Dot (ChatGPT)", url:"https://chatgpt.com/dots", kind:"agente", links:[]}, {id:"lu", name:"Lu (Meta Muse)", url:"https://www.meta.ai/", kind:"agente", links:[]}].concat(NEG); store("lp-agseed", "1"); ch = true; } if (!NEG.some(function(x){ return /edigital-videos/.test(x.url || ""); }) && store("lp-edvseed") !== "1"){ NEG.push({id:"edv", name:"EDigital Videos", url:"https://edigital-videos.netlify.app/", kind:"agente", links:[]}); store("lp-edvseed", "1"); ch = true; } 
+  if (ch) negSave();
+}
 function renderNegocios(){
   var v = $("view-negocios"); if (!v) return;
-  if (!NEG){ v.innerHTML = "<p>Cargando…</p>"; api("GET", "negocios").then(function(d){ NEG = d.items || []; if (!NEG.some(function(x){ return x.kind === "agente"; }) && store("lp-agseed") !== "1"){ NEG = [{id:"dot", name:"Dot (ChatGPT)", url:"https://chatgpt.com/dots", kind:"agente", links:[]}, {id:"lu", name:"Lu (Meta Muse)", url:"https://www.meta.ai/", kind:"agente", links:[]}].concat(NEG); store("lp-agseed", "1"); negSave(); } if (!NEG.some(function(x){ return /edigital-videos/.test(x.url || ""); }) && store("lp-edvseed") !== "1"){ NEG.push({id:"edv", name:"EDigital Videos", url:"https://edigital-videos.netlify.app/", kind:"agente", links:[]}); store("lp-edvseed", "1"); negSave(); } renderNegocios(); negCheck(); }, function(e){ v.innerHTML = "<p>" + esc(apiError(e)) + "</p>"; }); return; }
+  if (NEG) negSeed();
+  if (!NEG){ v.innerHTML = "<p>Cargando…</p>"; api("GET", "negocios").then(function(d){ NEG = d.items || []; renderNegocios(); negCheck(); }, function(e){ v.innerHTML = "<p>" + esc(apiError(e)) + "</p>"; }); return; }
   var h = "<div class='home-head'><div><h2>Mis negocios</h2><p>Todos tus negocios en un solo lugar. Ábrelos aquí mismo, sin buscar enlaces.</p></div><button class='btn primary' type='button' id='neg-add'>+ Agregar negocio</button></div>";
   if (!NEG.length) h += "<div class='box'><p class='hoy-empty'>Todavía no agregas ningún negocio. Agrega tu página web, tu tienda o tu Instagram.</p></div>";
   var AG = NEG.filter(function(n){ return n.kind === "agente"; }), BIZ = NEG.filter(function(n){ return n.kind !== "agente"; });
