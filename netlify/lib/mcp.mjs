@@ -172,7 +172,7 @@ const TOOLS = [
 ];
 const today = () => new Date(Date.now() - 6 * 3600e3).toISOString().slice(0, 10);
 const addD = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
-async function negs() { return ((await store("panel").get("negocios", { type: "json" }).catch(() => null)) || {}).items || []; }
+async function negs() { return (((await store("panel").get("negocios", { type: "json" }).catch(() => null)) || {}).items || []).filter((n) => n.kind !== "agente"); }
 function findNeg(list, q) { q = String(q || "").trim().toLowerCase(); if (!q) return null; return list.find((n) => n.id.toLowerCase() === q) || list.find((n) => n.name.toLowerCase() === q) || list.find((n) => n.name.toLowerCase().includes(q)) || null; }
 
 async function callTool(name, a, origin) {

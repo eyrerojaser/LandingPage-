@@ -223,6 +223,9 @@ a.btn{text-decoration:none;color:inherit}
 .mat-info input{width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;font-size:13px;background:var(--bg)}
 .mat-acts{display:flex;gap:6px;flex-wrap:wrap}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.neg-ag{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
+.neg-ag>div:first-child{display:grid;gap:2px}.neg-ag small{color:var(--muted)}
+.neg-agb{display:inline-flex;align-items:center;gap:2px}
 .neg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
 .neg-card{display:grid;gap:12px;align-content:start}
 .neg-top{display:flex;gap:12px;align-items:center}
@@ -3176,10 +3179,14 @@ function negHost(u){ try{ return new URL(u).hostname.replace(/^www\./, ""); }cat
 function negSave(){ return api("PUT", "negocios", {items:NEG}).then(function(r){ NEG = r.items; }); }
 function renderNegocios(){
   var v = $("view-negocios"); if (!v) return;
-  if (!NEG){ v.innerHTML = "<p>Cargando…</p>"; api("GET", "negocios").then(function(d){ NEG = d.items || []; renderNegocios(); negCheck(); }, function(e){ v.innerHTML = "<p>" + esc(apiError(e)) + "</p>"; }); return; }
+  if (!NEG){ v.innerHTML = "<p>Cargando…</p>"; api("GET", "negocios").then(function(d){ NEG = d.items || []; if (!NEG.some(function(x){ return x.kind === "agente"; }) && store("lp-agseed") !== "1"){ NEG = [{id:"dot", name:"Dot (ChatGPT)", url:"https://chatgpt.com/dots", kind:"agente", links:[]}, {id:"lu", name:"Lu (Meta Muse)", url:"https://www.meta.ai/", kind:"agente", links:[]}].concat(NEG); store("lp-agseed", "1"); negSave(); } renderNegocios(); negCheck(); }, function(e){ v.innerHTML = "<p>" + esc(apiError(e)) + "</p>"; }); return; }
   var h = "<div class='home-head'><div><h2>Mis negocios</h2><p>Todos tus negocios en un solo lugar. Ábrelos aquí mismo, sin buscar enlaces.</p></div><button class='btn primary' type='button' id='neg-add'>+ Agregar negocio</button></div>";
   if (!NEG.length) h += "<div class='box'><p class='hoy-empty'>Todavía no agregas ningún negocio. Agrega tu página web, tu tienda o tu Instagram.</p></div>";
-  h += "<div class='neg-grid'>" + NEG.map(function(n){
+  var AG = NEG.filter(function(n){ return n.kind === "agente"; }), BIZ = NEG.filter(function(n){ return n.kind !== "agente"; });
+  h += "<section class='box neg-ag'><div><b>🤖 Mis agentes</b><small>Ábrelos desde aquí. Lo que preparen te queda guardado en PageBloom.</small></div><div class='neg-acts'>" +
+    AG.map(function(n){ return "<span class='neg-agb'><a class='btn primary' href='" + esc(n.url) + "' target='_blank' rel='noopener'><span class='notr'>" + esc(n.name) + "</span> ↗</a><button class='neg-ed' type='button' data-neged='" + esc(n.id) + "' aria-label='" + esc(tr("Editar")) + "'>Editar</button></span>"; }).join("") +
+    "<button class='btn' type='button' id='neg-agadd'>+ Agente</button><button class='btn' type='button' id='neg-agcon'>Conectar mis agentes</button></div></section>";
+  h += "<div class='neg-grid'>" + BIZ.map(function(n){
     var c = NEGCHK[n.id], host = negHost(n.url);
     var st = !n.url ? "" : !c ? "<span class='neg-st'><i class='dot wait'></i><span>Revisando…</span></span>" : c.ok ? "<span class='neg-st'><i class='dot on'></i><span>En línea</span> <span class='notr'>· " + (c.ms / 1000).toFixed(1) + " s</span></span>" : "<span class='neg-st'><i class='dot off'></i><span>No responde</span></span>";
     return "<article class='box neg-card'><div class='neg-top'>" +
@@ -3192,6 +3199,8 @@ function renderNegocios(){
   }).join("") + "</div>";
   v.innerHTML = h;
   $("neg-add").onclick = function(){ negEdit(null); };
+  $("neg-agadd").onclick = function(){ negEdit(null, "agente"); };
+  $("neg-agcon").onclick = openAgentes;
   v.querySelectorAll("[data-neged]").forEach(function(b){ b.onclick = function(){ negEdit(b.getAttribute("data-neged")); }; });
   v.querySelectorAll("[data-negview]").forEach(function(b){ b.onclick = function(){ negView(b.getAttribute("data-negview")); }; });
 }
@@ -3208,8 +3217,8 @@ function negView(id){
   document.addEventListener("keydown", key);
   $("neg-close").onclick = close; $("neg-close").focus();
 }
-function negEdit(id){
-  var n = id ? NEG.filter(function(x){ return x.id === id; })[0] : {id:"", name:"", url:"", links:[]};
+function negEdit(id, kind){
+  var n = id ? NEG.filter(function(x){ return x.id === id; })[0] : {id:"", name:"", url:"", links:[], kind:kind || ""};
   var links = (n.links || []).slice();
   var row = function(l, i){ return "<div class='neg-lrow'><input type='text' data-ll='" + i + "' value='" + esc(l.label) + "' placeholder='" + esc(tr("Nombre, ej.: Instagram")) + "' aria-label='" + esc(tr("Nombre del enlace")) + "'><input type='text' data-lu='" + i + "' value='" + esc(l.url) + "' placeholder='https://…' aria-label='" + esc(tr("Dirección del enlace")) + "'><button class='btn sm' type='button' data-lx='" + i + "' aria-label='" + esc(tr("Quitar")) + "'>✕</button></div>"; };
   openModal(id ? "Editar negocio" : "Agregar negocio",
@@ -3225,7 +3234,7 @@ function negEdit(id){
   $("ng-save").onclick = function(){
     read();
     var name = $("ng-n").value.trim(); if (!name){ $("ng-msg").textContent = tr("Ponle un nombre."); return; }
-    var it = {id:n.id || ("n" + Date.now().toString(36)), name:name, url:fix($("ng-u").value), links:links.filter(function(l){ return l.label && l.url; }).map(function(l){ return {label:l.label, url:fix(l.url)}; })};
+    var it = {id:n.id || ("n" + Date.now().toString(36)), name:name, kind:n.kind || "", url:fix($("ng-u").value), links:links.filter(function(l){ return l.label && l.url; }).map(function(l){ return {label:l.label, url:fix(l.url)}; })};
     if (id) NEG = NEG.map(function(x){ return x.id === id ? it : x; }); else NEG.push(it);
     $("ng-msg").textContent = tr("Guardando…");
     negSave().then(function(){ closeModal(); renderNegocios(); negCheck(); }, function(e){ $("ng-msg").textContent = apiError(e); });
@@ -3264,17 +3273,18 @@ function openAgentes(){
 /* ===== MI MATERIAL: tus fotos y videos, por negocio ===== */
 var MAT = null, MATF = "", MATNEG = "";
 function matLoad(){ return Promise.all([api("GET", "material"), NEG ? Promise.resolve({items:NEG}) : api("GET", "negocios")]).then(function(r){ MAT = r[0].items || []; NEG = r[1].items || []; }); }
+function bizList(){ return (NEG || []).filter(function(n){ return n.kind !== "agente"; }); }
 function negName(id){ var n = (NEG || []).filter(function(x){ return x.id === id; })[0]; return n ? n.name : ""; }
 function renderMaterial(msg){
   var v = $("view-material"); if (!v) return;
   if (!MAT){ v.innerHTML = "<p>Cargando…</p>"; matLoad().then(function(){ renderMaterial(); }, function(e){ v.innerHTML = "<p>" + esc(apiError(e)) + "</p>"; }); return; }
-  var opts = "<option value=''>" + esc(tr("Sin negocio")) + "</option>" + NEG.map(function(n){ return "<option value='" + esc(n.id) + "'" + ((MATNEG || MATF) === n.id ? " selected" : "") + ">" + esc(n.name) + "</option>"; }).join("");
+  var opts = "<option value=''>" + esc(tr("Sin negocio")) + "</option>" + bizList().map(function(n){ return "<option value='" + esc(n.id) + "'" + ((MATNEG || MATF) === n.id ? " selected" : "") + ">" + esc(n.name) + "</option>"; }).join("");
   var list = MAT.filter(function(x){ return !MATF || x.neg === MATF; });
   var h = "<div class='home-head'><div><h2>Mi material</h2><p>Sube aquí tus fotos y videos. Quedan guardados por negocio, listos para tus publicaciones y para tus agentes.</p></div><button class='btn' type='button' id='mat-ag'>🤖 Conectar mis agentes</button></div>" +
     "<section class='box mat-up' id='mat-drop'><div class='mat-upl'><b>Subir fotos o videos</b><small>Puedes elegir varios a la vez. Videos de hasta 38 MB.</small></div>" +
     "<div class='mat-upr'><label class='sr' for='mat-neg'>¿De qué negocio?</label><select id='mat-neg' aria-label='" + esc(tr("¿De qué negocio?")) + "'>" + opts + "</select>" +
     "<button class='btn primary' type='button' id='mat-pick'>Elegir archivos</button></div><div class='photo-msg' id='mat-msg' role='status'>" + esc(msg || "") + "</div></section>" +
-    "<div class='mat-f' role='group' aria-label='" + esc(tr("Filtrar por negocio")) + "'><button type='button' class='chip" + (!MATF ? " on" : "") + "' data-matf=''>Todo</button>" + NEG.map(function(n){ return "<button type='button' class='chip notr" + (MATF === n.id ? " on" : "") + "' data-matf='" + esc(n.id) + "'>" + esc(n.name) + "</button>"; }).join("") + "</div>";
+    "<div class='mat-f' role='group' aria-label='" + esc(tr("Filtrar por negocio")) + "'><button type='button' class='chip" + (!MATF ? " on" : "") + "' data-matf=''>Todo</button>" + bizList().map(function(n){ return "<button type='button' class='chip notr" + (MATF === n.id ? " on" : "") + "' data-matf='" + esc(n.id) + "'>" + esc(n.name) + "</button>"; }).join("") + "</div>";
   h += list.length ? "<div class='mat-grid'>" + list.map(function(x){
     return "<article class='mat-it'><div class='mat-th'>" + (x.kind === "video" ? "<video src='" + esc(x.url) + "#t=0.5' preload='metadata' muted playsinline controls></video>" : "<img src='" + esc(x.url) + "' alt='" + esc(x.name || "") + "' loading='lazy'>") +
       "<span class='mat-st " + x.status + "'>" + (x.status === "usado" ? "Usado" : "Nuevo") + "</span></div>" +

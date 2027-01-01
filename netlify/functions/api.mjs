@@ -584,7 +584,7 @@ async function handle(req, url, route, m) {
       const okUrl = (u) => { try { const x = new URL(String(u || "").trim()); return /^https?:$/.test(x.protocol) ? x.href : ""; } catch (_) { return ""; } };
       const items = (Array.isArray(b.items) ? b.items : []).slice(0, 30).map((x) => ({
         id: clip(x.id, 40).replace(/[^\w-]/g, "") || Math.random().toString(36).slice(2, 10),
-        name: clip(x.name, 60), url: okUrl(x.url),
+        name: clip(x.name, 60), url: okUrl(x.url), kind: x.kind === "agente" ? "agente" : "",
         links: (Array.isArray(x.links) ? x.links : []).slice(0, 8).map((l) => ({ label: clip(l.label, 40), url: okUrl(l.url) })).filter((l) => l.label && l.url),
       })).filter((x) => x.name);
       await store("panel").setJSON("negocios", { items });
