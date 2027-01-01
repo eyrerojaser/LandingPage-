@@ -582,6 +582,32 @@ async function handle(req, url, route, m) {
       await store("panel").setJSON("negocios", { items });
       return json({ ok: true, items });
     }
+    /* ---- Mi material: tus fotos y videos, por negocio (aquí los toman tus agentes) ---- */
+    if (route === "material" && m === "GET") return json((await store("panel").get("material", { type: "json" })) || { items: [] });
+    if (route === "material" && m === "POST") {
+      const b = await req.json().catch(() => ({}));
+      const u = String(b.url || "");
+      if (!/^\/(img|video)\/[\w.-]{1,120}$/.test(u)) return json({ error: "bad" }, 400);
+      const ps = store("panel"), d = (await ps.get("material", { type: "json" })) || { items: [] };
+      const it = { id: "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), url: u, kind: u.startsWith("/video/") ? "video" : "img", neg: clip(b.neg, 40), name: clip(b.name, 120), note: clip(b.note, 500), status: "nuevo", at: Date.now() };
+      d.items = [it].concat(d.items || []).slice(0, 1000);
+      await ps.setJSON("material", d);
+      return json({ ok: true, item: it });
+    }
+    if (route.startsWith("material/") && (m === "PUT" || m === "DELETE")) {
+      const id = route.slice(9), ps = store("panel"), d = (await ps.get("material", { type: "json" })) || { items: [] };
+      const it = (d.items || []).find((x) => x.id === id);
+      if (!it) return json({ error: "notfound" }, 404);
+      if (m === "DELETE") d.items = d.items.filter((x) => x.id !== id);
+      else {
+        const b = await req.json().catch(() => ({}));
+        if (typeof b.note === "string") it.note = clip(b.note, 500);
+        if (typeof b.neg === "string") it.neg = clip(b.neg, 40);
+        if (b.status === "nuevo" || b.status === "usado") it.status = b.status;
+      }
+      await ps.setJSON("material", d);
+      return json({ ok: true });
+    }
     // ¿Está en línea? ¿Se puede abrir dentro de PageBloom?
     if (route === "negocios-check" && m === "GET") {
       const d = (await store("panel").get("negocios", { type: "json" })) || { items: [] };
