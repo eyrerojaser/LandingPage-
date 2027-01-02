@@ -619,6 +619,13 @@ async function handle(req, url, route, m) {
     if (route === "agentes" || route.startsWith("agentes/")) { const r = await keysRoute(route, m, req, tenant()); if (r) return r; }
     if (route === "agentes-revocar" && m === "POST") return json({ ok: true, n: await revokeAll(tenant()) });
 
+    /* ---- Promociones pagadas (las trae tu agente) ---- */
+    if (route === "promos" && m === "GET") return json((await store("panel").get("promos", { type: "json" })) || { items: [] });
+    if (route.startsWith("promos/") && m === "DELETE") {
+      const id = route.slice(7), ps = store("panel"), d = (await ps.get("promos", { type: "json" })) || { items: [] };
+      d.items = (d.items || []).filter((x) => x.id !== id); await ps.setJSON("promos", d); return json({ ok: true });
+    }
+
     /* ---- Mis negocios: todos tus sitios en un solo lugar ---- */
     if (route === "negocios" && m === "GET") {
       const ps = store("panel");
@@ -703,7 +710,7 @@ async function handle(req, url, route, m) {
     if (route === "avisos" && m === "PUT") {
       const b = await req.json().catch(() => ({}));
       const s = await getSettings(), a = {};
-      for (const k of ["digest", "lead", "sale", "chat", "img"]) if (typeof b[k] === "boolean") a[k] = b[k];
+      for (const k of ["digest", "lead", "sale", "chat", "img", "promo"]) if (typeof b[k] === "boolean") a[k] = b[k];
       const em = clip(b.email, 200).toLowerCase();
       if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return json({ error: "email" }, 400);
       a.email = em; s.avisos = a;

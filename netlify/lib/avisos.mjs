@@ -56,9 +56,11 @@ export async function notify(s, ev, origin) {
     const en = s.lang === "en", who = ev.name || ev.email || "";
     const m = ev.k === "lead" ? { title: en ? "🌸 New subscriber" : "🌸 Nueva suscriptora", body: (who || (en ? "Someone" : "Alguien")) + (en ? " signed up" : " se registró") + (ev.page ? (en ? " on «" : " en «") + ev.page + "»" : "") }
       : ev.k === "sale" ? { title: (en ? "💰 New sale: " : "💰 Nueva venta: ") + money(ev.amount, ev.cur), body: [ev.item, who].filter(Boolean).join(" · ") }
+      : ev.k === "promo" ? { title: ev.title || (en ? "📣 Your promotions" : "📣 Tus promociones"), body: String(ev.text || "").slice(0, 200) }
       : ev.k === "chat" ? { title: ev.handoff ? (en ? "💬 Wants to talk to you" : "💬 Quiere hablar contigo") : (en ? "💬 New chatbot message" : "💬 Mensaje en tu chatbot"), body: "«" + String(ev.text || "").slice(0, 160) + "»" } : null;
     if (m) await pushAll({ ...m, tag: ev.k + "-" + (ev.at || Date.now()) }).catch(() => {});
   }
+  if (ev.k === "promo") return;   // las promociones avisan al teléfono y en «Hoy», no por correo
   try {
     if (!s.brevoKey || !s.senderEmail) return;
     const to = await alertTo(s); if (!to) return;

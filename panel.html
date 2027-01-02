@@ -228,6 +228,14 @@ a.btn{text-decoration:none;color:inherit}
 .neg-ag{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
 .neg-ag>div:first-child{display:grid;gap:2px}.neg-ag small{color:var(--muted)}
 .neg-agb{display:inline-flex;align-items:center;gap:2px}
+.pr-setup{display:grid;gap:10px}.pr-setup ol{margin:0;padding-left:20px;line-height:1.6}
+.pr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.pr-card{display:grid;gap:10px;align-content:start}
+.pr-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.pr-top div{display:grid;gap:2px;min-width:0}.pr-top small{color:var(--muted)}
+.pr-st{font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--soft);color:var(--fg);white-space:nowrap}.pr-st.activa{background:#EAF5EE;color:#2E8B57}.pr-st.terminada{background:var(--line)}.pr-st.pausada{background:#FFF4E0;color:#9A6400}
+.pr-money{font-size:14px;color:var(--muted)}.pr-money b{font:400 26px var(--f-head);color:var(--fg)}
+.pr-nums{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}.pr-nums div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}.pr-nums dt{font-size:12px;color:var(--muted)}.pr-nums dd{margin:0;font-weight:600}
+.pr-note{margin:0;font-size:14px}.pr-foot{color:var(--muted)}
 .neg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
 .neg-card{display:grid;gap:12px;align-content:start}
 .neg-top{display:flex;gap:12px;align-items:center}
@@ -3053,7 +3061,7 @@ function aiErr(e){
 /* ---------- menú por categorías ---------- */
 var NAV = [
   ["Inicio", [["home","Hoy"],["negocios","Mis negocios"],["material","Mi material"],["crear","Crear contenido"],["asesor","Business Growth AI"]]],
-  ["Atraer gente", [["videos","Videos"],["designs","Diseños"],["plan","Calendario"]]],
+  ["Atraer gente", [["videos","Videos"],["designs","Diseños"],["plan","Calendario"],["promos","Promociones"]]],
   ["Conseguir suscriptoras", [["pages","Mis páginas"],["popups","Popups"],["docs","Documentos"]]],
   ["Ganar su confianza", [["mail","Correos"],["chatbot","Chatbot"]]],
   ["Vender", [["subs","Contactos"],["stats","Números"]]],
@@ -3061,6 +3069,7 @@ var NAV = [
 ];
 NAV.push(SESS ? ["Mi cuenta", [["miplan","Mi plan"]]] : ["Plataforma", [["plataforma","Mis clientas"]]]);
 var ICONS_NAV = {
+  promos:'<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a3 3 0 0 1 0 6M18 6a7 7 0 0 1 0 12"/>',
   material:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/><path d="M16 3v4M14 5h4"/>',
   negocios:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
   crear:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
@@ -3101,7 +3110,7 @@ NAV.forEach(function(g){ g[1].forEach(function(it){ TABS.push(it); }); });
   var pages = document.createElement("div"); pages.id = "view-pages"; pages.style.cssText = "display:grid;gap:22px";
   pages.appendChild(inner.querySelector(".home-head")); pages.appendChild($("grid"));
   main.appendChild(pages);
-  ["home","negocios","material","crear","asesor","designs","docs","stats","plan","coach","popups","videos","chatbot","mail","subs","ai","miplan","plataforma"].forEach(function(k){ var v = document.createElement("div"); v.id = "view-" + k; v.hidden = true; v.style.cssText = "display:grid;gap:18px"; main.appendChild(v); });
+  ["home","negocios","material","promos","crear","asesor","designs","docs","stats","plan","coach","popups","videos","chatbot","mail","subs","ai","miplan","plataforma"].forEach(function(k){ var v = document.createElement("div"); v.id = "view-" + k; v.hidden = true; v.style.cssText = "display:grid;gap:18px"; main.appendChild(v); });
   inner.appendChild(nav); inner.appendChild(main);
   inner.classList.add("with-nav");
   var lb = $("leads-btn"); if (lb) lb.hidden = true;
@@ -3121,6 +3130,7 @@ function showTab(k){
   if (k === "crear") renderCrear();
   if (k === "negocios") renderNegocios();
   if (k === "material") renderMaterial();
+  if (k === "promos"){ PROMOS = null; renderPromos(); }
   if (k === "coach") renderCoach();
   if (k === "asesor") renderAsesor();
   if (k === "popups") renderPopups();
@@ -3184,6 +3194,40 @@ function embudo(st, subs){
     box.innerHTML = h;
     if ($("emb-go")) $("emb-go").onclick = function(){ if (w.go === "hoy"){ var p = $("hoy-post"); if (p) p.scrollIntoView({behavior:"smooth", block:"start"}); } else showTab(w.go); };
   });
+}
+/* ===== PROMOCIONES: tus anuncios pagados, por negocio (los trae tu agente) ===== */
+var PROMOS = null, PROMF = "";
+function promoMoney(n, c){ return n == null ? "—" : moneyTxt(n, c || "USD"); }
+function promoNum(n){ return n == null ? "—" : Number(n).toLocaleString(PLANG === "en" ? "en-US" : "es-US"); }
+function renderPromos(){
+  var v = $("view-promos"); if (!v) return;
+  if (!PROMOS){ v.innerHTML = "<p>Cargando…</p>"; Promise.all([api("GET", "promos"), NEG ? Promise.resolve({items:NEG}) : api("GET", "negocios")]).then(function(r){ PROMOS = r[0]; NEG = r[1].items || []; renderPromos(); }, function(e){ v.innerHTML = "<p>" + esc(apiError(e)) + "</p>"; }); return; }
+  var all = PROMOS.items || [], list = all.filter(function(x){ return !PROMF || x.neg === PROMF; });
+  var act = list.filter(function(x){ return x.estado === "activa"; });
+  var sum = function(arr, k){ return arr.reduce(function(s, x){ return s + (x[k] || 0); }, 0); };
+  var cur = (list[0] || {}).moneda || "USD", spent = sum(list, "gastado"), res = sum(list, "resultados"), clk = sum(list, "clics");
+  var negIds = {}; all.forEach(function(x){ if (x.neg) negIds[x.neg] = x.negName || x.neg; });
+  var ask = "Every morning, check my Meta ads (Facebook and Instagram) for all my businesses and save the results in PageBloom.";
+  var h = "<div class='home-head'><div><h2>Promociones</h2><p>Tus promociones pagadas de todos tus negocios, en un solo lugar. Las trae tu agente y te avisa al teléfono.</p></div>" + (PROMOS.upd ? "<small style='color:var(--muted)'><span>Actualizado</span> <span class='notr'>" + esc(agoTxt(PROMOS.upd)) + "</span></small>" : "") + "</div>";
+  if (!all.length) h += "<section class='box pr-setup'><b>Así se llena esta página</b><ol><li>Abre a <b>Lu</b> (Meta Muse). Tiene que tener conectada tu <b>cuenta de anuncios</b> de Meta.</li><li>Escríbele esto, una sola vez:</li></ol><div class='co-hook'><span class='notr'>" + esc(ask) + "</span><button class='btn sm' type='button' id='pr-cp'>Copiar</button></div><p style='margin:0;color:var(--muted);font-size:14px'>Para traerlas ahora mismo, dile: «Check my Meta ads and save them in PageBloom».</p></section>";
+  else {
+    h += "<div class='mat-f' role='group'><button type='button' class='chip" + (!PROMF ? " on" : "") + "' data-prf=''>Todo</button>" + Object.keys(negIds).map(function(id){ return "<button type='button' class='chip notr" + (PROMF === id ? " on" : "") + "' data-prf='" + esc(id) + "'>" + esc(negIds[id]) + "</button>"; }).join("") + "</div>";
+    h += "<div class='kpis'><div class='kpi'><b>" + act.length + "</b><span>Activas</span></div><div class='kpi'><b class='notr'>" + esc(promoMoney(Math.round(spent * 100) / 100, cur)) + "</b><span>Gastado</span></div><div class='kpi'><b>" + promoNum(clk) + "</b><span>Clics</span></div><div class='kpi'><b>" + promoNum(res) + "</b><span>Resultados</span></div></div>";
+    h += "<div class='pr-grid'>" + list.map(function(x){
+      var pct = x.presupuesto && x.presupuesto_tipo === "total" && x.gastado != null ? Math.min(100, Math.round(100 * x.gastado / x.presupuesto)) : null;
+      return "<article class='box pr-card'><div class='pr-top'><div><b class='notr'>" + esc(x.nombre) + "</b><small class='notr'>" + esc([x.negName, x.plataforma].filter(Boolean).join(" · ")) + "</small></div><span class='pr-st " + esc(x.estado.replace(/\s/g, "")) + "'>" + esc(cap1(x.estado)) + "</span></div>" +
+        "<div class='pr-money'><b class='notr'>" + esc(promoMoney(x.gastado, x.moneda)) + "</b>" + (x.presupuesto ? "<span> <span>de</span> <span class='notr'>" + esc(promoMoney(x.presupuesto, x.moneda)) + "</span>" + (x.presupuesto_tipo === "diario" ? " <span>al día</span>" : "") + "</span>" : "") + "</div>" +
+        (pct != null ? "<div class='adv-bar'><i style='width:" + pct + "%'></i></div>" : "") +
+        "<dl class='pr-nums'><div><dt>Alcance</dt><dd>" + promoNum(x.alcance) + "</dd></div><div><dt>Clics</dt><dd>" + promoNum(x.clics) + "</dd></div><div><dt>" + (x.tipo_resultado ? "<span class='notr'>" + esc(cap1(x.tipo_resultado)) + "</span>" : "Resultados") + "</dt><dd>" + promoNum(x.resultados) + "</dd></div><div><dt>Costo por resultado</dt><dd class='notr'>" + esc(promoMoney(x.costo_por_resultado, x.moneda)) + "</dd></div></dl>" +
+        (x.nota ? "<p class='pr-note notr'>💡 " + esc(x.nota) + "</p>" : "") +
+        "<small class='pr-foot'>" + (x.inicio ? "<span class='notr'>" + esc(fmtDay(x.inicio)) + (x.fin ? " → " + esc(fmtDay(x.fin)) : "") + "</span> · " : "") + "<span>Actualizado</span> <span class='notr'>" + esc(agoTxt(x.upd)) + "</span> <button type='button' class='neg-ed' data-prdel='" + esc(x.id) + "'>Quitar</button></small></article>";
+    }).join("") + "</div>";
+    h += "<details class='co-more'><summary>¿Cómo se actualiza?</summary><p style='margin:8px 0'>Lu revisa tus anuncios y guarda aquí los números. Si algo no cambia, pídele a Lu:</p><div class='co-hook'><span class='notr'>" + esc(ask) + "</span><button class='btn sm' type='button' id='pr-cp'>Copiar</button></div></details>";
+  }
+  v.innerHTML = h;
+  if ($("pr-cp")) $("pr-cp").onclick = function(){ copyText(ask, $("pr-cp")); };
+  v.querySelectorAll("[data-prf]").forEach(function(b){ b.onclick = function(){ PROMF = b.getAttribute("data-prf"); renderPromos(); }; });
+  v.querySelectorAll("[data-prdel]").forEach(function(b){ b.onclick = function(){ if (b.dataset.sure !== "1"){ b.dataset.sure = "1"; b.textContent = tr("¿Seguro?"); return; } api("DELETE", "promos/" + b.getAttribute("data-prdel")).then(function(){ PROMOS = null; renderPromos(); }); }; });
 }
 /* ===== MIS NEGOCIOS: todos tus sitios en un solo lugar ===== */
 var NEG = null, NEGCHK = {};
@@ -3351,14 +3395,16 @@ function hoySince(){ return Number(store("lp-feed-at")) || Date.now() - 3 * 864e
 function agoTxt(at){ var s = Math.max(0, (Date.now() - at) / 1000); if (s < 60) return "ahora"; if (s < 3600) return "hace " + Math.floor(s / 60) + " min"; if (s < 86400) return "hace " + Math.floor(s / 3600) + " h"; return fmtDay(todayFromTs(at)); }
 function moneyTxt(n, c){ try{ return new Intl.NumberFormat(PLANG === "en" ? "en-US" : "es-US", {style:"currency", currency:String(c || "usd").toUpperCase()}).format(n); }catch(_){ return "$" + n; } }
 function feedRow(e){
-  var ic = e.k === "sale" ? "💰" : e.k === "chat" ? "💬" : "🌸", who = "<b class='notr'>" + esc(e.name || e.email || "") + "</b>", t;
+  var ic = e.k === "sale" ? "💰" : e.k === "chat" ? "💬" : e.k === "promo" ? "📣" : "🌸", who = "<b class='notr'>" + esc(e.name || e.email || "") + "</b>", t;
   if (e.k === "lead") t = (e.name || e.email ? who + " " : "<span>Alguien</span> ") + "<span>se registró en</span> <b class='notr'>" + esc(e.page || "") + "</b>";
   else if (e.k === "sale") t = "<span>Nueva venta</span> <b class='notr'>" + esc(moneyTxt(e.amount, e.cur)) + "</b>" + (e.item ? " · <span class='notr'>" + esc(e.item) + "</span>" : "") + (e.name || e.email ? " · " + who : "");
+  else if (e.k === "promo") t = "<span class='notr'>" + esc(String(e.text || "").slice(0, 140)) + "</span>";
   else t = "<span>" + (e.handoff ? "Quiere hablar contigo por el chatbot" : "Mensaje nuevo en tu chatbot") + "</span>: <span class='notr'>«" + esc(String(e.text || "").slice(0, 90)) + "»</span>";
   return "<button type='button' class='hoy-ev' data-evk='" + e.k + "'><span class='hoy-ic' aria-hidden='true'>" + ic + "</span><span class='hoy-evt'>" + t + "</span><small>" + esc(agoTxt(e.at)) + "</small></button>";
 }
 function feedToast(e){
   var name = e.name || e.email || "";
+  if (e.k === "promo") return "📣 " + String(e.text || "").slice(0, 120);
   return e.k === "sale" ? "💰 " + tr("Nueva venta") + ": " + moneyTxt(e.amount, e.cur) + (e.item ? " · " + e.item : "") : e.k === "chat" ? "💬 " + tr("Mensaje nuevo en tu chatbot") : "🌸 " + (name ? name + " " : "") + tr("se registró en") + " " + (e.page || "");
 }
 /* Cada minuto, mientras el panel está abierto, mira si pasó algo nuevo */
@@ -3384,7 +3430,7 @@ function hoyFeed(){
     store("lp-feed-at", String(Date.now())); navBadge("home", 0);
     box.innerHTML = items.length ? items.slice(0, 12).map(function(e){ return feedRow(e).replace("class='hoy-ev'", "class='hoy-ev" + (e.at > seen ? " nuevo" : "") + "'"); }).join("") :
       "<p class='hoy-empty'>Todavía nada nuevo. Aquí verás al momento quién se registra, quién te compra y quién le escribe a tu chatbot.</p>";
-    box.querySelectorAll("[data-evk]").forEach(function(b){ b.onclick = function(){ showTab(b.getAttribute("data-evk") === "chat" ? "chatbot" : "subs"); }; });
+    box.querySelectorAll("[data-evk]").forEach(function(b){ b.onclick = function(){ var kk = b.getAttribute("data-evk"); showTab(kk === "chat" ? "chatbot" : kk === "promo" ? "promos" : "subs"); }; });
   }, function(){ if ($("hoy-feed")) $("hoy-feed").innerHTML = "<p class='hoy-empty'>No se pudo cargar.</p>"; });
 }
 function rachaDays(days){
@@ -3546,12 +3592,13 @@ function openAvisos(){
       "<label class='ci-check'><input type='checkbox' id='av-digest'" + on("digest") + "> <span><b>Correo de buenos días a las 7 a. m.</b> Cómo te fue ayer y tu publicación de hoy ya lista.</span></label>" +
       "<label class='ci-check'><input type='checkbox' id='av-lead'" + on("lead") + "> <span><b>Cada vez que alguien se registra</b> en una de tus páginas o popups.</span></label>" +
       "<label class='ci-check'><input type='checkbox' id='av-sale'" + on("sale") + "> <span><b>Cada venta nueva</b> <span>en tu Stripe.</span>" + (d.sales ? "" : " <span>Para esto, pega tu clave de Stripe en «Cuenta → Conexiones».</span>") + "</span></label>" +
+      "<label class='ci-check'><input type='checkbox' id='av-promo'" + on("promo") + "> <span><b>Tus promociones pagadas</b> cuando tu agente trae números nuevos, cuando una termina o casi gasta todo su presupuesto. Solo al teléfono.</span></label>" +
       "<label class='ci-check'><input type='checkbox' id='av-chat'" + on("chat") + "> <span><b>Cada conversación nueva en tu chatbot</b> y cuando alguien pide hablar contigo.</span></label>" +
       (d.img ? "<label class='ci-check'><input type='checkbox' id='av-img'" + on("img") + "> <span><b>Crear la imagen de cada día con Runway.</b> Cuesta unos 8 centavos por imagen de tus créditos de Runway.</span></label>" : "") +
       "<div class='modal-row' style='justify-content:flex-start'><button class='btn primary' type='button' id='av-save'>Guardar</button></div><div class='photo-msg' id='av-msg' role='status'></div></div>");
     pushBox();
     $("av-save").onclick = function(){
-      var b = {email:$("av-em").value.trim(), digest:$("av-digest").checked, lead:$("av-lead").checked, sale:$("av-sale").checked, chat:$("av-chat").checked};
+      var b = {email:$("av-em").value.trim(), digest:$("av-digest").checked, lead:$("av-lead").checked, sale:$("av-sale").checked, chat:$("av-chat").checked, promo:$("av-promo").checked};
       if ($("av-img")) b.img = $("av-img").checked;
       $("av-msg").textContent = tr("Guardando…");
       api("PUT", "avisos", b).then(function(){ $("av-msg").textContent = tr("Guardado ✓"); setTimeout(closeModal, 700); }, function(e){ $("av-msg").textContent = e.code === "email" ? tr("Revisa el correo.") : apiError(e); });

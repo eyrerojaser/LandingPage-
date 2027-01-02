@@ -1,7 +1,7 @@
 // El conector de PageBloom: deja que tus agentes (Lu en Meta Muse, Dot en ChatGPT, Claude…) usen tu material, tu calendario y tus números.
 // Habla MCP (el estándar de conectores para agentes) y entra con permiso tuyo (OAuth) o con una clave de conexión que creas en el panel.
 import { store, withTenant, getTenant, planState, platform, sha, hashPw } from "./tenant.mjs";
-import { readFeed } from "./avisos.mjs";
+import { readFeed, notify, money } from "./avisos.mjs";
 
 const OWNER = "@";
 const j = (x, st = 200, h = {}) => new Response(JSON.stringify(x), { status: st, headers: { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*", ...h } });
@@ -167,6 +167,12 @@ const TOOLS = [
   { name: "material_guardar", title: "Guardar material nuevo", description: "Guarda en PageBloom una imagen o video que preparaste (por ejemplo la foto con el fondo de la marca), desde una dirección https pública. Imágenes hasta 10 MB; videos MP4 o MOV hasta 30 MB.", inputSchema: { type: "object", properties: { url: { type: "string", description: "dirección https del archivo" }, negocio: { type: "string" }, nota: { type: "string", description: "para qué es" } }, required: ["url"] }, annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true } },
   { name: "calendario_ver", title: "Ver mi calendario", description: "Muestra las publicaciones y tareas del calendario de contenido de la dueña, desde una fecha y por varios días.", inputSchema: { type: "object", properties: { desde: { type: "string", description: "AAAA-MM-DD (por defecto hoy)" }, dias: { type: "integer", minimum: 1, maximum: 90, description: "por defecto 14" } } }, annotations: { readOnlyHint: true } },
   { name: "calendario_agregar", title: "Guardar publicación en el calendario", description: "Guarda una publicación o tarea en el calendario de PageBloom, con su texto listo. Tipos: " + TIPOS.join(", ") + ". Puede llevar los ids del material que usa.", inputSchema: { type: "object", properties: { fecha: { type: "string", description: "AAAA-MM-DD" }, hora: { type: "string", description: "HH:MM (opcional)" }, tipo: { type: "string", enum: TIPOS }, titulo: { type: "string" }, texto: { type: "string", description: "el texto o guion listo para publicar" }, negocio: { type: "string", description: "nombre del negocio (y su cuenta de Instagram) al que va esta publicación" }, material: { type: "array", items: { type: "string" }, description: "ids del material" }, estado: { type: "string", enum: ["idea", "prep", "listo"], description: "por defecto: listo" } }, required: ["fecha", "tipo", "titulo"] }, annotations: { readOnlyHint: false, destructiveHint: false } },
+  { name: "promociones_guardar", title: "Guardar resultados de promociones", description: "Guarda en PageBloom los resultados actuales de las promociones o anuncios pagados de la dueña (Meta: Facebook e Instagram; también otras plataformas). Manda todas las promociones activas y las que terminaron hace poco, con sus números de hoy (acumulados). PageBloom las muestra por negocio y le avisa al teléfono.", inputSchema: { type: "object", properties: { promociones: { type: "array", items: { type: "object", properties: {
+      id: { type: "string", description: "id de la campaña o anuncio en la plataforma (si lo tienes)" }, nombre: { type: "string" }, negocio: { type: "string", description: "nombre del negocio en PageBloom" }, plataforma: { type: "string", description: "facebook, instagram, meta, tiktok, google…" },
+      estado: { type: "string", enum: ["activa", "pausada", "terminada", "en revisión"] }, moneda: { type: "string", description: "USD por defecto" }, gastado: { type: "number" }, presupuesto: { type: "number", description: "presupuesto total o diario" }, presupuesto_tipo: { type: "string", enum: ["total", "diario"] },
+      alcance: { type: "number" }, impresiones: { type: "number" }, clics: { type: "number" }, resultados: { type: "number" }, tipo_resultado: { type: "string", description: "mensajes, visitas al perfil, compras, registros…" }, costo_por_resultado: { type: "number" },
+      inicio: { type: "string", description: "AAAA-MM-DD" }, fin: { type: "string", description: "AAAA-MM-DD" }, nota: { type: "string", description: "una frase: cómo va y qué recomiendas" } }, required: ["nombre"] } } }, required: ["promociones"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } },
+  { name: "promociones_ver", title: "Ver mis promociones", description: "Las promociones pagadas guardadas en PageBloom con sus últimos números.", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true } },
   { name: "hoy_ver", title: "Ver mi día", description: "La publicación de hoy que PageBloom ya preparó y lo nuevo de los últimos días (registros, ventas, mensajes del chatbot).", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true } },
   { name: "numeros_ver", title: "Ver mis números", description: "Números de los últimos días: visitas a sus páginas, registros, clics en comprar, suscriptoras en la lista y ventas de Stripe.", inputSchema: { type: "object", properties: { dias: { type: "integer", minimum: 1, maximum: 90, description: "por defecto 30" } } }, annotations: { readOnlyHint: true } },
 ];
@@ -225,6 +231,35 @@ async function callTool(name, a, origin) {
     d.items = (d.items || []).concat([it]); await ps.setJSON("plan", d);
     return { ok: true, id: it.id, fecha: it.date, titulo: it.title };
   }
+  if (name === "promociones_ver") return (await ps.get("promos", { type: "json" }).catch(() => null)) || { items: [] };
+  if (name === "promociones_guardar") {
+    const list = Array.isArray(a.promociones) ? a.promociones.slice(0, 50) : [];
+    if (!list.length) return { error: "No recibí promociones." };
+    const d = (await ps.get("promos", { type: "json" })) || { items: [] }, ngs = await negs();
+    const num = (v) => (typeof v === "number" && isFinite(v) ? Math.round(v * 100) / 100 : (isFinite(parseFloat(v)) ? Math.round(parseFloat(v) * 100) / 100 : null));
+    const alerts = []; let spentDelta = 0, clicksDelta = 0, resDelta = 0;
+    for (const p of list) {
+      const ng = findNeg(ngs, p.negocio);
+      const key = clip(p.id, 80) || (clip(p.nombre, 120) + "|" + (ng ? ng.id : clip(p.negocio, 60))).toLowerCase();
+      const old = d.items.find((x) => x.key === key) || null;
+      const it = { ...(old || { id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), first: Date.now() }), key,
+        nombre: clip(p.nombre, 120), neg: ng ? ng.id : "", negName: ng ? ng.name : clip(p.negocio, 60), plataforma: clip(p.plataforma, 30) || "meta", estado: clip(p.estado, 20) || "activa", moneda: clip(p.moneda, 5).toUpperCase() || "USD",
+        gastado: num(p.gastado), presupuesto: num(p.presupuesto), presupuesto_tipo: p.presupuesto_tipo === "diario" ? "diario" : "total", alcance: num(p.alcance), impresiones: num(p.impresiones), clics: num(p.clics), resultados: num(p.resultados),
+        tipo_resultado: clip(p.tipo_resultado, 40), costo_por_resultado: num(p.costo_por_resultado), inicio: clip(p.inicio, 10), fin: clip(p.fin, 10), nota: clip(p.nota, 300), upd: Date.now() };
+      if (old) { spentDelta += (it.gastado || 0) - (old.gastado || 0); clicksDelta += (it.clics || 0) - (old.clics || 0); resDelta += (it.resultados || 0) - (old.resultados || 0); }
+      else { spentDelta += it.gastado || 0; clicksDelta += it.clics || 0; resDelta += it.resultados || 0; }
+      if (old && old.estado !== "terminada" && it.estado === "terminada") alerts.push("terminó «" + it.nombre + "»" + (it.negName ? " (" + it.negName + ")" : "") + ": gastó " + (it.gastado != null ? money(it.gastado, it.moneda) : "?") + (it.resultados != null ? ", " + it.resultados + " " + (it.tipo_resultado || "resultados") : ""));
+      if (it.presupuesto_tipo === "total" && it.presupuesto && it.gastado != null && it.gastado >= it.presupuesto * 0.9 && !(old && old.gastado >= (old.presupuesto || 0) * 0.9)) alerts.push("«" + it.nombre + "» ya gastó el 90% de su presupuesto");
+      if (old) Object.assign(old, it); else d.items.unshift(it);
+    }
+    d.items = d.items.slice(0, 200); d.upd = Date.now();
+    await ps.setJSON("promos", d);
+    const s = (await ps.get("settings", { type: "json" })) || {};
+    const act = d.items.filter((x) => x.estado === "activa");
+    const text = alerts.length ? alerts.join(" · ") : (spentDelta > 0 || clicksDelta > 0 || resDelta > 0 ? "Desde la última vez: +" + money(Math.round(spentDelta * 100) / 100, (act[0] || d.items[0] || {}).moneda || "USD") + " gastado, +" + clicksDelta + " clics" + (resDelta ? ", +" + resDelta + " resultados" : "") + ". " : "") + act.length + " promociones activas.";
+    await notify(s, { k: "promo", title: alerts.length ? "📣 Aviso de tus promociones" : "📣 Tus promociones al día", text }, origin).catch(() => {});
+    return { ok: true, guardadas: list.length, activas: act.length };
+  }
   if (name === "hoy_ver") {
     const hoy = await ps.get("hoy", { type: "json" }).catch(() => null);
     const feed = await readFeed(Date.now() - 3 * 864e5, 30).catch(() => []);
@@ -259,7 +294,7 @@ export async function mcpRoute(req) {
     if (x.method === "initialize") {
       const want = x.params && x.params.protocolVersion, sup = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
       return ok({ protocolVersion: sup.includes(want) ? want : "2025-06-18", capabilities: { tools: { listChanged: false } }, serverInfo: { name: "pagebloom", title: "PageBloom", version: "1.0.0" },
-        instructions: "PageBloom es el panel de trabajo de la dueña: sus negocios, su material (fotos y videos), su calendario de contenido y sus números. Usa material_listar para tomar las fotos y videos nuevos que subió, prepara la publicación y guárdala con calendario_agregar; cuando la uses, márcala con material_marcar. Cada negocio tiene sus enlaces (por ejemplo su Instagram): al guardar una publicación pon siempre en «negocio» el negocio al que va, y si el material tiene negocio, usa ese. Escribe en español salvo que ella pida otro idioma." });
+        instructions: "PageBloom es el panel de trabajo de la dueña: sus negocios, su material (fotos y videos), su calendario de contenido y sus números. Usa material_listar para tomar las fotos y videos nuevos que subió, prepara la publicación y guárdala con calendario_agregar; cuando la uses, márcala con material_marcar. Si te pide revisar sus promociones o anuncios pagados, guarda sus resultados con promociones_guardar (todas las activas, con sus números acumulados). Cada negocio tiene sus enlaces (por ejemplo su Instagram): al guardar una publicación pon siempre en «negocio» el negocio al que va, y si el material tiene negocio, usa ese. Escribe en español salvo que ella pida otro idioma." });
     }
     if (x.method === "ping") return ok({});
     if (x.method === "tools/list") return ok({ tools: TOOLS });
