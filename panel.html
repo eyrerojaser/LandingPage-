@@ -525,6 +525,12 @@ table.num small{color:var(--muted)}
 /* asistente */
 .co-form{gap:16px}
 .co-kit{gap:14px}
+.co-more{border:1px solid var(--line);border-radius:12px;padding:10px 14px}.co-more summary{cursor:pointer;font-weight:600}.co-more summary small{font-weight:400;color:var(--muted)}.co-more .ci-row{margin-top:10px}
+.co-hook1{font-size:17px;font-weight:600;padding:12px 14px}
+.co-lines{margin:0;padding-left:22px;display:grid;gap:8px}.co-lines li p{margin:0;font-size:17px;line-height:1.5}.co-lines li small{color:var(--muted)}
+.co-tip{margin:0;font-size:14px;color:var(--muted)}
+.co-quick1{display:flex;gap:6px;flex-wrap:wrap}
+.co-moredet{border-top:1px solid var(--line);padding-top:10px}.co-moredet summary{cursor:pointer;font-weight:600;color:var(--accent)}
 .co-actions{display:flex;gap:8px;flex-wrap:wrap;position:sticky;top:0;background:var(--panel);padding:4px 0 10px;border-bottom:1px solid var(--line);z-index:2}
 .co-sec{display:grid;gap:8px}
 .co-sec p{margin:0}
@@ -5024,7 +5030,7 @@ var CFMT = [
 var CGOALS = [["atraer","Atraer seguidoras nuevas"],["ensenar","Enseñar algo útil"],["conectar","Conectar (contar algo mío)"],["vender","Vender mi producto"]];
 var COACH = {fmt:"reel", len:"", goal:"atraer", page:"", lang:"es", topic:"", kit:null, chat:[], item:""};
 try{ var cs0 = JSON.parse(store("lp-coach") || "null"); if (cs0) Object.keys(cs0).forEach(function(k){ COACH[k] = cs0[k]; }); }catch(_){}
-function coachSave(){ store("lp-coach", JSON.stringify({fmt:COACH.fmt, len:COACH.len, goal:COACH.goal, page:COACH.page, lang:COACH.lang, topic:COACH.topic, kit:COACH.kit, chat:COACH.chat.slice(-8), item:COACH.item})); }
+function coachSave(){ store("lp-coach", JSON.stringify({fmt:COACH.fmt, len:COACH.len, goal:COACH.goal, page:COACH.page, lang:COACH.lang, langSet:!!COACH.langSet, topic:COACH.topic, kit:COACH.kit, chat:COACH.chat.slice(-8), item:COACH.item, hk:COACH.hk || 0})); }
 function cfmt(k){ return CFMT.filter(function(f){ return f[0] === k; })[0] || CFMT[0]; }
 function coachFromItem(it){
   COACH.fmt = CFMT.some(function(f){ return f[0] === it.type; }) ? it.type : "reel";
@@ -5036,24 +5042,28 @@ function renderCoach(){
   if (!authed){ v.innerHTML = "<p>Entra con tu contraseña para usar tu asistente.</p>"; return; }
   loadSettings().then(function(){
     var F = cfmt(COACH.fmt); if (F[3].indexOf(COACH.len) < 0) COACH.len = F[3][Math.min(1, F[3].length - 1)];
+    if (!COACH.langSet) COACH.lang = PLANG === "en" ? "en" : "es";
     var linked = COACH.item && PLAN ? PLAN.filter(function(x){ return x.id === COACH.item; })[0] : null;
-    var html = "<div class='home-head'><div><h2>Asistente IA</h2><p>Dime de qué quieres hablar y te preparo qué decir, el guion, el texto para publicar y cómo grabarlo.</p></div></div>";
+    var html = "<div class='home-head'><div><h2>Asistente IA</h2><p>Dime de qué quieres hablar y te preparo lo esencial: el gancho, el guion y el texto para publicar.</p></div></div>";
     if (!SET.ai) html += "<div class='box' style='background:var(--soft)'><b>Conecta la IA para usar tu asistente</b><p style='margin:0'>Ve a «Cuenta → Conexiones» y pega tu clave de Anthropic. Cada guion cuesta unos centavos.</p><div><button class='btn primary sm' type='button' id='co-conn'>Conectar la IA</button></div></div>";
     if (linked) html += "<div class='box' style='background:var(--soft)'><span>Estás preparando: <b>" + esc(linked.title) + "</b> (" + esc(fmtDay(linked.date)) + ")</span><div><button class='btn sm' type='button' id='co-unlink'>Empezar otro tema</button></div></div>";
     html += "<div class='box co-form'>" +
       "<div class='f'><label for='co-topic'><b>1. ¿De qué quieres hablar?</b></label><textarea id='co-topic' rows='3' placeholder='Ej.: cómo organizo mi semana siendo mamá y emprendedora'>" + esc(COACH.topic) + "</textarea>" +
       "<div><button class='btn sm' type='button' id='co-ideas'>💡 No sé de qué hablar, dame ideas</button></div></div>" +
       "<div><b class='ci-l'>2. ¿Para dónde es?</b><div class='ci-types'>" + CFMT.map(function(f){ return "<button type='button' data-cf='" + f[0] + "' aria-pressed='" + (f[0] === COACH.fmt) + "' style='--c:" + ctype(f[0])[3] + "'>" + f[2] + " " + esc(f[1]) + "</button>"; }).join("") + "</div></div>" +
+      "<details class='co-more'" + (COACH.moreOpen ? " open" : "") + "><summary>Más opciones <small class='notr'>· " + esc(COACH.len) + " · " + esc((CGOALS.filter(function(g){ return g[0] === COACH.goal; })[0] || CGOALS[0])[1]) + " · " + (COACH.lang === "en" ? "English" : "Español") + "</small></summary>" +
       "<div class='ci-row'><div class='f'><label for='co-len'>Duración / tamaño</label><select id='co-len'>" + F[3].map(function(o){ return "<option" + (o === COACH.len ? " selected" : "") + ">" + o + "</option>"; }).join("") + "</select></div>" +
       "<div class='f'><label for='co-goal'>¿Para qué?</label><select id='co-goal'>" + CGOALS.map(function(g){ return "<option value='" + g[0] + "'" + (g[0] === COACH.goal ? " selected" : "") + ">" + g[1] + "</option>"; }).join("") + "</select></div>" +
       "<div class='f'><label for='co-page'>Producto o página (opcional)</label><select id='co-page'><option value=''>Ninguno</option>" + S.pages.map(function(p){ return "<option value='" + esc(p.data.fileName) + "'" + (p.data.fileName === COACH.page ? " selected" : "") + ">" + esc(p.data.name || p.data.fileName) + "</option>"; }).join("") + "</select></div>" +
-      "<div class='f'><label for='co-lang'>Idioma</label><select id='co-lang'><option value='es'" + (COACH.lang === "es" ? " selected" : "") + ">Español</option><option value='en'" + (COACH.lang === "en" ? " selected" : "") + ">English</option></select></div></div>" +
-      "<div><button class='btn primary' type='button' id='co-go'>✨ Prepárame todo</button></div><div class='photo-msg' id='co-msg' role='status'></div></div>" +
+      "<div class='f'><label for='co-lang'>Idioma</label><select id='co-lang'><option value='es'" + (COACH.lang === "es" ? " selected" : "") + ">Español</option><option value='en'" + (COACH.lang === "en" ? " selected" : "") + ">English</option></select></div></div></details>" +
+      "<div><button class='btn primary' type='button' id='co-go'>✨ Hazlo</button></div><div class='photo-msg' id='co-msg' role='status'></div></div>" +
       "<div id='co-ideas-out'></div><div id='co-out'></div><div id='co-saved'></div>";
     v.innerHTML = html;
     if ($("co-conn")) $("co-conn").onclick = function(){ openConnections("Pega tu clave de Anthropic."); };
     if ($("co-unlink")) $("co-unlink").onclick = function(){ COACH.item = ""; COACH.topic = ""; COACH.kit = null; COACH.chat = []; coachSave(); renderCoach(); };
     var read = function(){ COACH.topic = $("co-topic").value.trim(); COACH.len = $("co-len").value; COACH.goal = $("co-goal").value; COACH.page = $("co-page").value; COACH.lang = $("co-lang").value; coachSave(); };
+    $("co-lang").onchange = function(){ COACH.langSet = true; read(); };
+    v.querySelector(".co-more").ontoggle = function(){ COACH.moreOpen = this.open; };
     $("co-topic").oninput = function(){ COACH.topic = $("co-topic").value; coachSave(); };
     v.querySelectorAll("[data-cf]").forEach(function(b){ b.onclick = function(){ read(); COACH.fmt = b.getAttribute("data-cf"); COACH.len = ""; coachSave(); renderCoach(); }; });
     $("co-ideas").onclick = function(){ read(); coachIdeas(); };
@@ -5067,20 +5077,21 @@ function coachCtx(){
   if (pg) return "Mi negocio:\n" + profileText() + "\n\nEste contenido promociona «" + (pg.data.name || pg.data.fileName) + "», enlace " + location.origin + pagePath(pg.data) + ". Detalles de esa página:\n" + pagesText().split("\n").filter(function(l){ return l.indexOf(pagePath(pg.data)) >= 0; }).join("\n");
   return "Mi negocio (solo para conocer mi estilo y mi público):\n" + profileText() + "\n\nIMPORTANTE: esta vez NO promociones ninguno de mis productos ni menciones mis páginas (por ejemplo el planner), salvo que el tema que te doy trate de eso. Céntrate solo en el tema.";
 }
-var KIT_SHAPE = "{\"idea\":\"(el enfoque en 1-2 frases: por qué este ángulo funciona)\",\"hooks\":[\"(3 primeras frases distintas para enganchar, palabras exactas)\"],\"parts\":[{\"label\":\"(Gancho / Parte 1 / Diapositiva 1 / Historia 1…)\",\"time\":\"(0-3 s, o vacío si no aplica)\",\"say\":\"(las palabras EXACTAS que digo o el texto exacto que va escrito)\",\"show\":\"(qué se ve: plano, gesto, texto en pantalla, imagen)\"}],\"caption\":\"(texto para publicar, listo para copiar, con saltos de línea)\",\"hashtags\":\"(5 a 10 hashtags, o vacío si no aplica)\",\"subject\":\"(asunto, solo si es correo)\",\"cta\":\"(la llamada a la acción exacta)\",\"tips\":[\"(4 a 6 recomendaciones prácticas: cómo grabarlo con el teléfono, luz, música o audio, mejor día y hora, qué evitar)\"],\"repurpose\":[\"(2 o 3 formas de reutilizarlo en otros canales)\"]}";
+var KIT_SHAPE = "{\"idea\":\"(el enfoque en UNA frase corta)\",\"hooks\":[\"(3 primeras frases distintas para enganchar, la MEJOR primero; máx 12 palabras cada una)\"],\"parts\":[{\"label\":\"(Gancho / Parte 1 / Diapositiva 1 / Historia 1…)\",\"time\":\"(0-3 s, o vacío si no aplica)\",\"say\":\"(las palabras EXACTAS que digo o el texto exacto que va escrito)\",\"show\":\"(qué se ve: plano, gesto, texto en pantalla, imagen)\"}],\"caption\":\"(texto para publicar, listo para copiar, con saltos de línea)\",\"hashtags\":\"(5 a 10 hashtags, o vacío si no aplica)\",\"subject\":\"(asunto, solo si es correo)\",\"cta\":\"(la llamada a la acción exacta)\",\"tips\":[\"(UNA sola recomendación, la que más importa, en una frase)\"],\"repurpose\":[\"(1 o 2 formas cortas de reutilizarlo)\"]}";
 function coachRun(extra){
   var F = cfmt(COACH.fmt), btn = $("co-go"), msg = $("co-msg"), out = $("co-out");
   var goal = (CGOALS.filter(function(g){ return g[0] === COACH.goal; })[0] || CGOALS[0])[1];
-  var prompt = coachCtx() + "\n\nPrepárame un contenido completo.\nTema: " + COACH.topic + "\nFormato: " + F[1] + " (" + COACH.len + ").\nObjetivo: " + goal + ".\nIdioma del contenido: " + (COACH.lang === "en" ? "inglés" : "español") + " (las recomendaciones, en español).\n" +
+  var budget = {"15 segundos":40, "30 segundos":75, "60 segundos":150, "90 segundos":220, "3 minutos":420, "5 a 8 minutos":900, "10 a 15 minutos":1700, "3 historias":45, "5 historias":70, "8 historias":110, "5 diapositivas":70, "7 diapositivas":95, "10 diapositivas":130, "1 pin":25, "3 pines distintos":60, "Corto":110, "Medio":200, "Largo":350, "15 minutos":500, "30 minutos":900, "45 minutos":1300}[COACH.len] || 150;
+  var prompt = coachCtx() + "\n\nREGLAS DE ESTILO (obligatorias): lo esencial y nada más. Todo lo que digo en «say», sumando todas las partes, debe tener como MÁXIMO " + budget + " palabras. Frases cortas, directas, profesionales y cercanas a la vez. Sin relleno, sin saludos largos, sin repetir la idea. Cada parte aporta algo nuevo. «show» en pocas palabras.\n\nPrepárame el contenido.\nTema: " + COACH.topic + "\nFormato: " + F[1] + " (" + COACH.len + ").\nObjetivo: " + goal + ".\nIdioma del contenido: " + (COACH.lang === "en" ? "inglés" : "español") + " (las recomendaciones, en español).\n" +
     ({reel:"Guion por segundos: gancho fuerte en los primeros 3 segundos, ritmo rápido, texto en pantalla corto.", video:"Guion por partes con minutos aproximados: gancho, presentación breve, desarrollo en pasos, cierre con llamada a la acción; incluye ideas de título y miniatura en tips.", story:"Una parte por historia, con el texto o sticker (encuesta, pregunta, enlace) de cada una.", post:"Una parte por diapositiva: el texto exacto que va escrito en cada una (corto) y qué imagen lleva; la última con la llamada a la acción.", pin:"En parts: el texto que va en la imagen del pin; en caption: título del pin (máx 100 caracteres) y descripción con palabras clave para buscar en Pinterest.", email:"En subject el asunto; en parts los párrafos del correo en orden (say = el texto exacto); en caption el correo entero listo para copiar, empezando con «Hola {nombre},».", live:"Guion por bloques con minutos: bienvenida, tema en pasos, preguntas para el público, oferta suave y cierre."}[COACH.fmt] || "") +
     (extra || "") + "\nDevuelve JSON con esta forma: " + KIT_SHAPE;
-  btn.disabled = true; btn.textContent = "Preparando tu contenido… (30–60 segundos)"; msg.textContent = ""; out.innerHTML = "<div class='box co-wait'><span class='spin' aria-hidden='true'></span> Tu asistente está escribiendo. Puedes quedarte aquí.</div>";
-  return runAI({prompt:prompt, max:3500, mode:"coach"}).then(function(r){
-    btn.disabled = false; btn.textContent = "✨ Prepárame todo";
+  btn.disabled = true; btn.textContent = tr("Preparando… (unos 20 segundos)"); msg.textContent = ""; out.innerHTML = "<div class='box co-wait'><span class='spin' aria-hidden='true'></span> Tu asistente está escribiendo. Puedes quedarte aquí.</div>";
+  return runAI({prompt:prompt, max:Math.min(3500, 900 + budget * 4), mode:"coach"}).then(function(r){
+    btn.disabled = false; btn.textContent = tr("✨ Hazlo"); COACH.hk = 0;
     if (!r || !r.parts){ out.innerHTML = ""; msg.textContent = "No salió bien esta vez. Pulsa otra vez."; return; }
     COACH.kit = r; COACH.chat = []; coachSave(); showKit();
     out.scrollIntoView({behavior:"smooth", block:"start"});
-  }, function(e){ btn.disabled = false; btn.textContent = "✨ Prepárame todo"; out.innerHTML = ""; msg.textContent = aiErr(e); if (e && e.code === "noai") openConnections("Conecta la IA para usar tu asistente."); });
+  }, function(e){ btn.disabled = false; btn.textContent = tr("✨ Hazlo"); out.innerHTML = ""; msg.textContent = aiErr(e); if (e && e.code === "noai") openConnections("Conecta la IA para usar tu asistente."); });
 }
 function coachIdeas(){
   var b = $("co-ideas"), o = $("co-ideas-out"), F = cfmt(COACH.fmt);
@@ -5114,21 +5125,33 @@ function showKit(){
     "<div class='co-actions'><button class='btn primary sm' type='button' id='co-cal'>📅 " + (linked ? "Guardar en mi calendario" : "Añadir al calendario") + "</button>" +
     (COACH.fmt === "email" ? "<button class='btn sm' type='button' id='co-mail'>✉️ Llevar a Correos</button>" : "<button class='btn sm' type='button' id='co-tp'>🎥 Leer en pantalla</button>") +
     cp("all", "Copiar todo") + "<button class='btn sm' type='button' id='co-keep'>💾 Guardar</button></div>";
-  if (k.idea) h += "<div class='co-sec'><b>💡 La idea</b><p>" + esc(k.idea) + "</p></div>";
-  if (arr(k.hooks).length) h += "<div class='co-sec'><b>🪝 Cómo empezar (elige un gancho)</b>" + arr(k.hooks).map(function(x, i){ return "<div class='co-hook'><span>" + esc(x) + "</span>" + cp("h" + i) + "</div>"; }).join("") + "</div>";
-  if (k.subject) h += "<div class='co-sec'><b>Asunto</b><div class='co-hook'><span>" + esc(k.subject) + "</span>" + cp("subj") + "</div></div>";
-  if (arr(k.parts).length) h += "<div class='co-sec'><div style='display:flex;justify-content:space-between;gap:8px;align-items:center'><b>🎬 " + (COACH.fmt === "post" ? "Diapositivas" : COACH.fmt === "email" ? "El correo, por partes" : COACH.fmt === "pin" ? "Texto de la imagen" : "Guion") + "</b>" + cp("script", "Copiar guion") + "</div><div class='co-parts'>" +
-    arr(k.parts).map(function(p){ return "<div class='co-part'><div class='co-pl'><b>" + esc(p.label || "") + "</b>" + (p.time ? "<small>" + esc(p.time) + "</small>" : "") + "</div><div><p class='co-say'>" + esc(p.say || "") + "</p>" + (p.show ? "<p class='co-show'>👀 " + esc(p.show) + "</p>" : "") + "</div></div>"; }).join("") + "</div></div>";
+  var hooks = arr(k.hooks), hk = (COACH.hk || 0) % Math.max(1, hooks.length), parts = arr(k.parts);
+  var label = COACH.fmt === "post" ? "Diapositivas" : COACH.fmt === "email" ? "El correo" : COACH.fmt === "pin" ? "Texto de la imagen" : COACH.fmt === "story" ? "Tus historias" : "Lo que dices";
+  // Lo esencial
+  if (k.subject) h += "<div class='co-sec'><b>✉️ Asunto</b><div class='co-hook'><span>" + esc(k.subject) + "</span>" + cp("subj") + "</div></div>";
+  if (hooks.length) h += "<div class='co-sec'><b>🪝 Empieza así</b><div class='co-hook co-hook1'><span>" + esc(hooks[hk]) + "</span><span style='display:flex;gap:6px'>" + (hooks.length > 1 ? "<button class='btn sm' type='button' id='co-hk'>Otro gancho</button>" : "") + cp("h" + hk) + "</span></div></div>";
+  if (parts.length) h += "<div class='co-sec'><div style='display:flex;justify-content:space-between;gap:8px;align-items:center'><b>🎬 " + label + "</b>" + cp("script", "Copiar") + "</div><ol class='co-lines'>" +
+    parts.map(function(p){ return "<li><p>" + esc(p.say || "") + "</p>" + (p.time ? "<small>" + esc(p.time) + "</small>" : "") + "</li>"; }).join("") + "</ol></div>";
   if (k.caption) h += "<div class='co-sec'><div style='display:flex;justify-content:space-between;gap:8px;align-items:center'><b>✍️ " + (COACH.fmt === "email" ? "El correo completo" : "Texto para publicar") + "</b>" + cp("cap") + "</div><p class='co-cap'>" + esc(k.caption) + (k.hashtags ? "\n\n" + esc(k.hashtags) : "") + "</p></div>";
-  if (k.cta) h += "<div class='co-sec'><b>👉 Llamada a la acción</b><p>" + esc(k.cta) + "</p></div>";
-  if (arr(k.tips).length) h += "<div class='co-sec'><b>⭐ Recomendaciones</b><ul>" + arr(k.tips).map(function(x){ return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>";
-  if (arr(k.repurpose).length) h += "<div class='co-sec'><b>♻️ Úsalo también en</b><ul>" + arr(k.repurpose).map(function(x){ return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>";
-  h += "<div class='co-sec co-chat'><b>💬 Pídele cambios o pregúntale</b>" +
+  if (arr(k.tips).length) h += "<p class='co-tip'>⭐ " + esc(arr(k.tips)[0]) + "</p>";
+  // Cambios con un toque
+  var other = COACH.lang === "en" ? "En español" : "En inglés";
+  h += "<div class='co-quick co-quick1'>" + ["Más corto","Más profesional","Más cercano",other,"Que venda un poco más"].map(function(q){ return "<button type='button' class='btn sm' data-q='" + esc(q) + "'>" + esc(q) + "</button>"; }).join("") + "</div>";
+  // Lo demás, por si lo quieres
+  var more = "";
+  if (k.idea) more += "<div class='co-sec'><b>💡 La idea</b><p>" + esc(k.idea) + "</p></div>";
+  if (hooks.length > 1) more += "<div class='co-sec'><b>🪝 Todos los ganchos</b>" + hooks.map(function(x, i){ return "<div class='co-hook'><span>" + esc(x) + "</span>" + cp("h" + i) + "</div>"; }).join("") + "</div>";
+  if (parts.some(function(p){ return p.show; })) more += "<div class='co-sec'><b>👀 Qué se ve en cada parte</b><div class='co-parts'>" +
+    parts.map(function(p){ return "<div class='co-part'><div class='co-pl'><b>" + esc(p.label || "") + "</b>" + (p.time ? "<small>" + esc(p.time) + "</small>" : "") + "</div><div><p class='co-say'>" + esc(p.say || "") + "</p>" + (p.show ? "<p class='co-show'>👀 " + esc(p.show) + "</p>" : "") + "</div></div>"; }).join("") + "</div></div>";
+  if (k.cta) more += "<div class='co-sec'><b>👉 Llamada a la acción</b><p>" + esc(k.cta) + "</p></div>";
+  if (arr(k.tips).length > 1) more += "<div class='co-sec'><b>⭐ Recomendaciones</b><ul>" + arr(k.tips).map(function(x){ return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>";
+  if (arr(k.repurpose).length) more += "<div class='co-sec'><b>♻️ Úsalo también en</b><ul>" + arr(k.repurpose).map(function(x){ return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>";
+  if (more) h += "<details class='co-moredet'><summary>Ver más detalles</summary><div style='display:grid;gap:14px;margin-top:10px'>" + more + "</div></details>";
+  h += "<div class='co-sec co-chat'><b>💬 ¿Otro cambio? Escríbelo</b>" +
     COACH.chat.map(function(c){ return "<div class='co-msg " + c.who + "'>" + esc(c.text) + "</div>"; }).join("") +
-    "<div class='co-quick'>" + ["Hazlo más corto","Más cercano, como si hablara con una amiga","Dame otros ganchos","Que venda un poco más","Tradúcelo al inglés","¿Qué grabo si me da vergüenza salir en cámara?"].map(function(q){ return "<button type='button' class='btn sm' data-q='" + esc(q) + "'>" + esc(q) + "</button>"; }).join("") + "</div>" +
     "<div class='co-ask'><input type='text' id='co-q' placeholder='Escribe lo que quieras cambiar o preguntar…' aria-label='Pídele algo a tu asistente'><button class='btn primary sm' type='button' id='co-send'>Enviar</button></div></div></div>";
   o.innerHTML = h;
-  var texts = {all:kitText(k), script:arr(k.parts).map(function(p){ return (p.label || "") + (p.time ? " (" + p.time + ")" : "") + ": " + (p.say || ""); }).join("\n\n"), cap:(k.caption || "") + (k.hashtags ? "\n\n" + k.hashtags : ""), subj:k.subject || ""};
+  var texts = {all:kitText(k), script:arr(k.parts).map(function(p){ return p.say || ""; }).filter(Boolean).join("\n\n"), cap:(k.caption || "") + (k.hashtags ? "\n\n" + k.hashtags : ""), subj:k.subject || ""};
   arr(k.hooks).forEach(function(x, i){ texts["h" + i] = x; });
   o.querySelectorAll("[data-cp]").forEach(function(b){ b.onclick = function(){ copyText(texts[b.getAttribute("data-cp")] || "", b); }; });
   $("co-cal").onclick = function(){
@@ -5139,6 +5162,7 @@ function showKit(){
     if (COACH.fmt === "email"){ it.subject = k.subject || it.subject || ""; it.body = k.caption || it.body || ""; }
     openCalItem(it);
   };
+  if ($("co-hk")) $("co-hk").onclick = function(){ COACH.hk = (hk + 1) % hooks.length; coachSave(); showKit(); };
   if ($("co-tp")) $("co-tp").onclick = function(){ teleprompter(arr(k.parts).map(function(p){ return p.say || ""; }).filter(Boolean)); };
   if ($("co-mail")) $("co-mail").onclick = function(){ store("lp-msub", k.subject || ""); store("lp-mbody", k.caption || ""); showTab("mail"); };
   $("co-keep").onclick = function(){ saveNote("coach", String(COACH.topic).split("\n")[0].slice(0, 90) || "Guion", {kit:k, fmt:COACH.fmt, len:COACH.len, goal:COACH.goal, page:COACH.page, lang:COACH.lang, topic:COACH.topic}); $("co-keep").textContent = "Guardado ✓"; setTimeout(renderCoachSaved, 600); };
@@ -5146,12 +5170,14 @@ function showKit(){
     q = String(q || "").trim(); if (!q) return;
     COACH.chat.push({who:"me", text:q}); coachSave(); showKit();
     var box = $("co-q"); if (box) box.disabled = true; var sb = $("co-send"); sb.disabled = true; sb.textContent = "Pensando…";
-    var prompt = coachCtx() + "\n\nEste es el contenido que me preparaste (formato " + F[1] + ", " + COACH.len + "):\n" + JSON.stringify(k) +
+    var QX = {"Más corto":"Hazlo más corto: quita todo lo que no sea esencial.", "Más profesional":"Hazlo más profesional y seguro, sin perder cercanía.", "Más cercano":"Hazlo más cercano, como si hablara con una amiga.", "En inglés":"Escríbelo todo en inglés (gancho, guion y texto para publicar).", "En español":"Escríbelo todo en español.", "Que venda un poco más":"Que venda un poco más, sin sonar a anuncio."};
+    if (QX[q]){ if (q === "En inglés"){ COACH.lang = "en"; COACH.langSet = true; } if (q === "En español"){ COACH.lang = "es"; COACH.langSet = true; } q = QX[q]; COACH.chat[COACH.chat.length - 1].text = q; }
+    var prompt = coachCtx() + "\n\nMantén las REGLAS DE ESTILO: lo esencial, frases cortas, sin relleno.\n\nEste es el contenido que me preparaste (formato " + F[1] + ", " + COACH.len + "):\n" + JSON.stringify(k) +
       "\n\nConversación hasta ahora:\n" + COACH.chat.slice(-6).map(function(c){ return (c.who === "me" ? "Yo: " : "Tú: ") + c.text; }).join("\n") +
       "\n\nResponde a mi último mensaje. Si te pido un cambio, devuélveme el contenido completo ya cambiado en «kit». Si solo es una pregunta, contesta en «reply» y deja «kit» en null.\nDevuelve JSON: {\"reply\":\"(tu respuesta corta y cálida, 1 a 4 frases)\",\"kit\":" + KIT_SHAPE + " o null}";
     runAI({prompt:prompt, max:3500, mode:"coach"}).then(function(r){
       COACH.chat.push({who:"ai", text:r.reply || "Listo ✓"});
-      if (r.kit && r.kit.parts) COACH.kit = r.kit;
+      if (r.kit && r.kit.parts){ COACH.kit = r.kit; COACH.hk = 0; }
       coachSave(); showKit();
     }, function(e){ COACH.chat.push({who:"ai", text:aiErr(e)}); coachSave(); showKit(); });
   };
