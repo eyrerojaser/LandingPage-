@@ -103,7 +103,7 @@ function parseJSON(text) {
 }
 export async function makeHoy(s, now, t, noimg) {
   const ps = store("panel"), en = s.lang === "en";
-  const [planD, pagesD, home, hist, negD] = await Promise.all([ps.get("plan", { type: "json" }), ps.get("pages", { type: "json" }), ps.get("home", { type: "json" }), ps.get("hoy-hist", { type: "json" }), ps.get("negocios", { type: "json" })]);
+  const [planD, pagesD, home, hist, negD, matD] = await Promise.all([ps.get("plan", { type: "json" }), ps.get("pages", { type: "json" }), ps.get("home", { type: "json" }), ps.get("hoy-hist", { type: "json" }), ps.get("negocios", { type: "json" }), ps.get("material", { type: "json" })]);
   const plan = (planD && planD.items) || [];
   const item = plan.filter((x) => x.date === now.date && SOCIAL[x.type] && x.status !== "hecho" && !x.done).sort((a, b) => String(a.time || "99").localeCompare(String(b.time || "99")))[0];
   // ¿Para qué negocio es hoy? Los de prioridad se turnan; los que «calientan» salen martes, jueves y sábado; los que están en pausa, nunca.
@@ -113,6 +113,10 @@ export async function makeHoy(s, now, t, noimg) {
   let biz = null;
   if (item && item.neg) biz = bizs.find((n) => n.name === item.neg) || null;
   if (!biz && !item) { if (warm.length && [2, 4, 6].includes(wd)) biz = warm[Math.floor(dn / 7) % warm.length]; else if (prio.length) biz = prio[dn % prio.length]; }
+  // Tu material real primero: el del calendario; si no, tu foto o video nuevo más reciente de ese negocio. Solo si no hay nada, la imagen con IA.
+  const mats = (matD && matD.items) || [];
+  let mat = item && Array.isArray(item.media) ? mats.find((x) => item.media.includes(x.id)) : null;
+  if (!mat && biz) mat = mats.find((x) => x.neg === biz.id && x.status !== "usado") || null;
   const bizIg = biz ? ((biz.links || []).find((l) => /instagram/i.test(l.label + " " + l.url)) || {}).url || (/instagram\.com/i.test(biz.url || "") ? biz.url : "") : "";
   const pages = ((pagesD && pagesD.pages) || []).filter((p) => p.data && p.data.fileName && p.publishedFile !== false).map((p) => ({ file: p.data.fileName, name: p.data.name || p.data.title || p.data.fileName, tpl: p.data.template || p.template || "" })).slice(0, 25);
   const prof = s.profile || {};
@@ -123,17 +127,19 @@ export async function makeHoy(s, now, t, noimg) {
     "\n\nSUS PÁGINAS PUBLICADAS (archivo | nombre)\n" + (pages.map((p) => p.file + " | " + p.name).join("\n") || "(ninguna)") +
     (item ? "\n\nLO QUE TIENE EN SU CALENDARIO PARA HOY\nTipo: " + SOCIAL[item.type] + "\nTítulo: " + clip(item.title, 200) + (item.script ? "\nGuion o notas: " + clip(item.script, 1500) : "") + (item.page ? "\nPágina que promociona: " + item.page : "") + "\nUsa esto como base: respeta el tema y el tipo." : "\n\nHoy no tiene nada en su calendario: elige tú la mejor publicación para hoy (alterna entre enseñar algo útil, contar algo personal, mostrar un producto o freebie, y responder una duda de sus clientas).") +
     (biz ? "\n\nHOY LA PUBLICACIÓN ES PARA ESTE NEGOCIO (solo de este negocio, para su cuenta)\nNegocio: " + biz.name + (biz.vende ? "\nLo que vende: " + clip(biz.vende, 400) : "") + (biz.url ? "\nSu web: " + biz.url : "") + (bizIg ? "\nSu Instagram: " + bizIg : "") + (biz.nivel === "prio" ? "\nEs uno de sus negocios de ingreso: que la publicación acerque a vender uno de sus productos (sin sonar a anuncio)." : biz.nivel === "calentando" ? "\nEsta cuenta se está calentando: busca alcance y comunidad (proceso, inspiración, detrás de cámaras), sin vender todavía." : "") : "") +
+    (mat ? "\n\nLA PUBLICACIÓN USA ESTE MATERIAL REAL SUYO (" + (mat.kind === "video" ? "un video" + (mat.fmt ? " " + mat.fmt : "") : "una foto") + "). El texto tiene que hablar de esto, no inventes otra cosa." + (mat.note ? "\nSu nota: " + clip(mat.note, 300) : "") + (mat.subs ? "\nLo que dice en el video: " + clip(mat.subs, 1500) : "") : "") +
     (past ? "\n\nYA PUBLICÓ ESTOS DÍAS (no repitas tema ni gancho)\n" + past : "") +
     "\n\nResponde SOLO con este JSON:\n{\"titulo\":\"tema en 4-8 palabras\",\"tipo\":\"post|reel|story|pin\",\"gancho\":\"primera frase que engancha, máx. 12 palabras\",\"texto\":\"el texto completo para publicar: gancho, 3-6 frases cortas con saltos de línea, y una llamada a la acción clara\",\"hashtags\":\"5-8 hashtags\",\"visual\":\"qué mostrar en la imagen o qué grabar, en 1-2 frases\",\"imagen\":\"descripción EN INGLÉS para un generador de imágenes: foto realista y estética, sin texto ni letras ni logos, colores suaves\",\"pagina\":\"archivo de la página que promociona o vacío\",\"hora\":\"mejor hora para publicar, HH:MM\"}";
   const sys = "Eres la community manager de una emprendedora que vende productos digitales. Escribes como habla ella: cálida, cercana, frases cortas, primera persona, sin clichés de marketing ni promesas exageradas. Todo concreto y listo para publicar tal cual. Respondes SOLO con JSON válido, sin markdown.";
   const out = parseJSON(await askHaiku(s, sys, prompt, en));
   const pg = pages.find((p) => p.file === out.pagina);
-  const post = { titulo: clip(out.titulo, 120), tipo: ["post", "reel", "story", "pin"].includes(out.tipo) ? out.tipo : (item && ["reel", "story", "pin"].includes(item.type) ? item.type : "post"), gancho: clip(out.gancho, 200), texto: String(out.texto || "").slice(0, 3000), hashtags: clip(out.hashtags, 300), visual: clip(out.visual, 400), hora: /^\d{2}:\d{2}$/.test(out.hora || "") ? out.hora : "", pagina: pg ? pg.file : "", paginaNombre: pg ? pg.name : "", itemId: item ? item.id : "", img: "", neg: biz ? biz.name : (item && item.neg) || "", negIg: bizIg };
+  const post = { titulo: clip(out.titulo, 120), tipo: ["post", "reel", "story", "pin"].includes(out.tipo) ? out.tipo : (item && ["reel", "story", "pin"].includes(item.type) ? item.type : "post"), gancho: clip(out.gancho, 200), texto: String(out.texto || "").slice(0, 3000), hashtags: clip(out.hashtags, 300), visual: clip(out.visual, 400), hora: /^\d{2}:\d{2}$/.test(out.hora || "") ? out.hora : "", pagina: pg ? pg.file : "", paginaNombre: pg ? pg.name : "", itemId: item ? item.id : "", img: "", neg: biz ? biz.name : (item && item.neg) || "", negIg: bizIg, matId: mat ? mat.id : "", video: mat && mat.kind === "video" ? mat.url : "" };
+  if (mat && mat.kind !== "video") post.img = mat.url;
   const hoy = { date: now.date, made: Date.now(), post };
   await ps.setJSON("hoy", hoy);
   const h = (hist && hist.items) || []; h.push((post.neg ? post.neg + ": " : "") + post.titulo); await ps.setJSON("hoy-hist", { items: h.slice(-30) });
   // La imagen, con Runway (si está conectado y no lo apagaste)
-  if (!noimg && s.runwayKey && (s.avisos || {}).img !== false && out.imagen) {
+  if (!mat && !noimg && s.runwayKey && (s.avisos || {}).img !== false && out.imagen) {
     try {
       const img = await runwayImage(s.runwayKey, clip(out.imagen, 900), post.tipo === "reel" || post.tipo === "story" ? "1080:1920" : post.tipo === "pin" ? "1080:1440" : "1080:1440");
       if (img) { const cur = await ps.get("hoy", { type: "json" }); if (cur && cur.made === hoy.made) { cur.post.img = img; await ps.setJSON("hoy", cur); } }
@@ -190,6 +196,7 @@ async function sendDigest(s, now, tz, origin, t) {
     num(views, en ? "visits" : "visitas") + num(fresh, en ? "new subscribers" : "suscriptoras nuevas") + num(sales.length ? esc(money(total, cur)) : "0", en ? "sales" : "ventas") + num(chats.length, en ? "chatbot chats" : "chats") + "</tr></table>";
   if (post) {
     inner += "<h3 style='margin:22px 0 8px;font-family:Georgia,serif;font-weight:400;font-size:19px'>" + (en ? "Today's post is ready" : "Tu publicación de hoy ya está lista") + "</h3>" +
+      (post.video ? "<p style='margin:0 0 10px'><a href='" + esc(origin + post.video) + "' style='display:inline-block;padding:10px 16px;border-radius:999px;background:#F4D3DE;color:#0D0B0C;text-decoration:none;font-weight:bold'>🎬 " + (en ? "Watch your video" : "Ver tu video") + "</a></p>" : "") +
       (post.img ? "<img src='" + esc(origin + post.img) + "' alt='' width='516' style='display:block;width:100%;max-width:516px;border-radius:12px;margin:0 0 10px'>" : "") +
       "<p style='margin:0 0 4px'><b>" + esc(post.titulo) + "</b>" + (post.hora ? " · " + (en ? "best time " : "mejor hora ") + esc(post.hora) : "") + "</p><p style='margin:0;color:#6E5F66'>«" + esc(post.gancho) + "»</p>";
   }

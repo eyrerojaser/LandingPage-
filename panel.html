@@ -280,6 +280,7 @@ a.btn{text-decoration:none;color:inherit}
 .hoy-pg{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
 @media (max-width:640px){.hoy-pg{grid-template-columns:1fr}}
 .hoy-img{background:var(--soft);min-height:240px;display:grid}
+.hoy-img video{width:100%;height:100%;max-height:520px;object-fit:contain;background:#0D0B0C;display:block}
 .hoy-img img{width:100%;height:100%;max-height:520px;object-fit:cover;display:block}
 .hoy-noimg{display:grid;gap:6px;align-content:center;justify-items:center;text-align:center;padding:22px;color:var(--muted)}
 .hoy-noimg span{font-size:30px}.hoy-noimg b{color:var(--fg)}.hoy-noimg p{margin:0;font-size:14px}
@@ -3519,12 +3520,12 @@ function hoyPost(){
   if (p.pagina){ var pg = S.pages.filter(function(x){ return x.data.fileName === p.pagina; })[0]; if (pg) link = pageUrl(pg.data); }
   var nr = rachaDays(HOY.racha);
   box.innerHTML = "<div class='hoy-pg'>" +
-    "<div class='hoy-img'>" + (p.img ? "<img src='" + esc(p.img) + "' alt='Imagen para tu publicación de hoy'>" : "<div class='hoy-noimg'><span aria-hidden='true'>📷</span><b>Qué mostrar</b><p class='notr'>" + esc(p.visual) + "</p>" + (SET.vidai && (h.made > Date.now() - 4 * 60000) ? "<small>La imagen se está creando…</small>" : "") + "</div>") + "</div>" +
+    "<div class='hoy-img'>" + (p.video ? "<video src='" + esc(p.video) + "#t=0.5' controls playsinline preload='metadata'></video>" : p.img ? "<img src='" + esc(p.img) + "' alt='Imagen para tu publicación de hoy'>" : "<div class='hoy-noimg'><span aria-hidden='true'>📷</span><b>Qué mostrar</b><p class='notr'>" + esc(p.visual) + "</p>" + (SET.vidai && (h.made > Date.now() - 4 * 60000) ? "<small>La imagen se está creando…</small>" : "") + "</div>") + "</div>" +
     "<div class='hoy-txt'><div class='hoy-chips'><span class='chip'>" + esc(TIPOS[p.tipo] || "Post") + "</span>" + (p.hora ? "<span class='chip'>Mejor hora " + esc(p.hora) + "</span>" : "") + (p.itemId ? "<span class='chip'>De tu calendario</span>" : "") + (p.neg ? "<span class='chip'><span>Para</span> <b class='notr'>" + esc(p.neg) + "</b></span>" : "") + (p.negIg ? "<a class='chip' href='" + esc(p.negIg) + "' target='_blank' rel='noopener'>Instagram ↗</a>" : "") + "</div>" +
     "<h3 class='notr'>" + esc(p.titulo) + "</h3>" +
     "<div class='hoy-copy notr' id='hoy-copy'>" + esc(p.texto) + (p.hashtags ? "<span class='hoy-tags'>" + esc(p.hashtags) + "</span>" : "") + "</div>" +
     (link ? "<p class='hoy-link'>Enlace para tu bio o historia: <a href='" + esc(link) + "' target='_blank' rel='noopener' class='notr'>" + esc(link.replace(/^https?:\/\//, "")) + "</a></p>" : "") +
-    "<div class='hoy-acts'><button class='btn primary' type='button' id='hoy-cp'>Copiar texto</button>" + (p.img ? "<a class='btn' id='hoy-dl' href='" + esc(p.img) + "' download='pagebloom-hoy.png'>Descargar imagen</a>" : "") +
+    "<div class='hoy-acts'><button class='btn primary' type='button' id='hoy-cp'>Copiar texto</button>" + (p.video ? "<a class='btn' id='hoy-dl' href='" + esc(p.video) + "' download>Descargar video</a>" : p.img ? "<a class='btn' id='hoy-dl' href='" + esc(p.img) + "' download='pagebloom-hoy.png'>Descargar imagen</a>" : "") +
     "<button class='btn' type='button' id='hoy-other'>Otra idea</button>" +
     (p.done ? "<button class='btn hoy-done' type='button' id='hoy-undo' aria-pressed='true'>Publicada ✓</button>" : "<button class='btn' type='button' id='hoy-ok'>✓ Ya la publiqué</button>") + "</div>" +
     (nr ? "<p class='hoy-racha'>🔥 <b>" + nr + "</b> <span>" + (nr === 1 ? "día publicando" : "días seguidos publicando") + "</span></p>" : "") +
@@ -3541,7 +3542,7 @@ function hoyPost(){
   };
   if ($("hoy-ok")) $("hoy-ok").onclick = function(){ mark(true); };
   if ($("hoy-undo")) $("hoy-undo").onclick = function(){ mark(false); };
-  if (SET.vidai && !p.img && h.made > Date.now() - 4 * 60000) hoyWatch();
+  if (SET.vidai && !p.img && !p.video && !p.matId && h.made > Date.now() - 4 * 60000) hoyWatch();
 }
 function hoyLoad(){
   return Promise.all([api("GET", "hoy"), api("GET", "racha").catch(function(){ return {days:[]}; })]).then(function(r){ HOY.data = r[0].hoy; HOY.making = !!r[0].making; HOY.err = r[0].err || ""; HOY.racha = r[1].days || []; });

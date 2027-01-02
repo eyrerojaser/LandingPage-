@@ -574,6 +574,8 @@ async function handle(req, url, route, m) {
       const ps = store("panel"), hoy = await ps.get("hoy", { type: "json" });
       if (!hoy || !hoy.post) return json({ error: "nohoy" }, 404);
       if (typeof b.done === "boolean") hoy.post.done = b.done ? Date.now() : 0;
+      // El material que usaste queda como «usado»
+      if (typeof b.done === "boolean" && hoy.post.matId) { const md = (await ps.get("material", { type: "json" })) || { items: [] }; const mi = (md.items || []).find((x) => x.id === hoy.post.matId); if (mi) { mi.status = b.done ? "usado" : "nuevo"; await ps.setJSON("material", md); } }
       if (typeof b.caption === "string") hoy.post.texto = String(b.caption).slice(0, 4000);
       await ps.setJSON("hoy", hoy);
       // Racha de días publicando
