@@ -821,6 +821,8 @@ table.leads{width:100%;border-collapse:collapse;font-size:14px}table.leads th,ta
 .adv-ti.done b{color:var(--muted)}
 .adv-ti details summary{cursor:pointer;font-size:14px;color:var(--accent)}
 .adv-res{margin:0;font-size:14px;background:var(--soft);border-radius:8px;padding:6px 10px}
+.adv-week{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:linear-gradient(135deg,var(--soft),var(--bg));border:1.5px solid var(--accent)}
+.adv-more summary{cursor:pointer;color:var(--muted);font-size:14px}
 .adv-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
 .adv-form input[type=date],.adv-form input[type=number]{font:inherit;font-size:16px;width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);box-sizing:border-box}
 .adv-ri{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:10px;align-items:start;padding:9px 0;border-bottom:1px solid var(--line);font-size:14.5px}
@@ -6996,17 +6998,18 @@ var ADV_BUDGETS = ["Solo gratis","Hasta $20","Hasta $50","Hasta $100","Hasta $30
 var ADV_METRICS = ["Ventas","Ingresos ($)","Visitas","Suscriptoras","Seguidores","Clics","Mensajes o consultas","Clientas nuevas","Otro"];
 var ADV_BIZF = [
   ["name","Nombre del negocio o marca","text","Ej.: Queen Spiritual, EDigital Studio, mi tienda de planners"],
+  ["goal","🎯 ¿A dónde quieres llegar? (tu meta)","area","Ej.: Ganar $3,000 al mes con este negocio en 6 meses · vender 30 kits al mes · llegar a 1,000 seguidores en Instagram"],
   ["what","Qué vendes (productos y servicios, con precio)","area","Ej.: TIME planner digital $19; lecturas espirituales $35; landing pages para clientas desde $150"],
   ["products","Tus productos con números (uno por línea)","area","Producto | precio | costo | ventas al mes. Ej.: Lectura de tarot | $35 | $0 | 12"],
   ["where","Dónde se compra (enlaces de tu tienda o páginas)","area","Ej.: Etsy …, Stan …, queenspiritual.netlify.app/lecturas"],
   ["web","Tu website (enlace)","text","Ej.: https://queenspiritual.netlify.app · la IA lo abre y lo lee"],
   ["social","Tus redes (enlaces)","area","Instagram, TikTok, YouTube, Facebook… con el enlace de cada una"],
-  ["client","Tu clienta o cliente ideal","area","Quién es, dónde vive, edad, qué hace, qué busca en Google"],
-  ["pains","Qué le preocupa o qué desea","area","Lo que la hace comprar"],
+  ["client","Tu clienta o cliente ideal","area","Quién es, dónde vive, edad, qué hace, qué busca en Google","more"],
+  ["pains","Qué le preocupa o qué desea","area","Lo que la hace comprar","more"],
   ["channels","Tus canales hoy (con enlaces y números)","area","Ej.: YouTube @… 120 suscriptores, 1 video al mes; Instagram 800 seguidores; Google Business Profile: no tengo"],
-  ["rivals","Competidoras que conoces (enlaces, una por línea)","area","La investigación profunda las abre y las compara contigo"],
-  ["worked","Qué ha funcionado y qué no","area","Ej.: Los pines de Pinterest traen visitas; los anuncios de Facebook no vendieron"],
-  ["notes","Otras notas (precios de la competencia, temporadas, ideas)","area",""]
+  ["rivals","Competidoras que conoces (enlaces, una por línea)","area","La investigación profunda las abre y las compara contigo","more"],
+  ["worked","Qué ha funcionado y qué no","area","Ej.: Los pines de Pinterest traen visitas; los anuncios de Facebook no vendieron","more"],
+  ["notes","Otras notas (precios de la competencia, temporadas, ideas)","area","","more"]
 ];
 function advExamples(){
   var b = (ADV && ADV.biz || []).filter(function(z){ return z.name; }), z = b.filter(function(x){ return x.id === ADVFORM.biz; })[0] || b[0];
@@ -7014,6 +7017,7 @@ function advExamples(){
   var prod = String(z.products || z.what || "").split(/\n|;/)[0].split("|")[0].replace(/\$?\d[\d.,]*/g, "").trim().slice(0, 40);
   return ["¿Qué hacemos hoy en " + z.name + "?", prod ? "Quiero vender más " + prod + " este mes" : "Quiero conseguir cinco ventas esta semana", "Tengo dos horas hoy, ¿qué hacemos primero?", "Mi página recibe visitas, pero nadie compra", "Ideas para la temporada de fin de año en " + z.name, b.length > 1 ? "¿En cuál de mis negocios me conviene enfocarme este mes?" : "¿Qué debería medir cada semana?"];
 }
+var ADV_WEEK_Q = "Dame mi plan de esta semana para acercarme a mi meta. Revisa mis metas, mis productos con sus números, mis resultados y lo que quedó pendiente. Dame de 3 a 5 acciones, ordenadas por lo que más puede traer ventas esta semana. Para cada una: qué día hacerla, por qué funciona (una frase) y el material YA escrito y listo para usar: el texto del post con su gancho, el guion del video por escenas, el correo completo con su asunto o la oferta con su precio y su fecha límite. Dime cómo voy a medir si funcionó y cuánto me acerca a mi meta. No me hagas preguntas antes: si falta algún dato, asume lo más razonable y dilo en una línea.";
 function advUid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 function advBlank(){ return {biz:[], goals:[], tasks:[], results:[], learn:[], threads:[], cur:""}; }
 function advFix(d){
@@ -7267,7 +7271,8 @@ function advHoy(b){
   var t = advThread(), msgs = t ? t.msgs : [];
   var h = advStrip();
   if (!msgs.length){
-    h += "<div class='box adv-hero'><label for='adv-q'><h3>¿Qué vamos a lograr hoy?</h3></label>" +
+    h += "<div class='box adv-week'><div><h3 style='margin:0'>🚀 Tu plan de esta semana</h3><p class='adv-muted' style='margin:4px 0 0'>Sin preguntas: tu asesora mira tu meta, tus productos y tus números, y te da de 3 a 5 acciones con los textos, guiones y correos ya escritos, listos para usar.</p></div><button class='btn primary' type='button' id='adv-week'" + (SET.ai ? "" : " disabled") + ">Dame mi plan de esta semana</button></div>" +
+      "<div class='box adv-hero'><label for='adv-q'><h3>¿O quieres lograr algo en concreto hoy?</h3></label>" +
       "<textarea id='adv-q' rows='3' placeholder='Ej.: " + esc(advExamples()[1]) + "'>" + esc(ADVFORM.draft) + "</textarea>" +
       "<div class='co-quick'>" + advExamples().map(function(q){ return "<button type='button' class='btn sm' data-advex='" + esc(q) + "'>" + esc(q) + "</button>"; }).join("") + "</div>" +
       "<div class='adv-opts'><div class='f'><label for='adv-biz'>Negocio</label><select id='adv-biz'>" + advBizOptions(ADVFORM.biz) + "</select></div>" + advSelect("adv-time", "Tiempo que tengo hoy", ADV_TIMES, ADVFORM.time) + advSelect("adv-budget", "Presupuesto para anuncios", ADV_BUDGETS, ADVFORM.budget) + "<div class='f'><label for='adv-lang'>Idioma</label><select id='adv-lang'>" + ADV_LANGS.map(function(o){ return "<option value='" + o[0] + "'" + (o[0] === ADVFORM.lang ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></div>" + "</div>" +
@@ -7287,6 +7292,7 @@ function advHoy(b){
   ["adv-biz","adv-time","adv-budget","adv-web","adv-lang"].forEach(function(id){ var el = $(id); if (el) el.onchange = read; });
   if ($("adv-q")){ $("adv-q").oninput = function(){ ADVFORM.draft = $("adv-q").value; advFormSave(); }; $("adv-q").onkeydown = function(e){ if (e.key === "Enter" && !e.shiftKey && msgs.length){ e.preventDefault(); $("adv-send").click(); } }; }
   if ($("adv-send")) $("adv-send").onclick = function(){ read(); var q = ADVFORM.draft.trim(); if (!q){ $("adv-q").focus(); return; } advAsk(q); };
+  if ($("adv-week")) $("adv-week").onclick = function(){ read(); ADV.cur = ""; advAsk(ADV_WEEK_Q + (ADVFORM.biz ? " Solo para «" + advBizName(ADVFORM.biz) + "»." : "")); };
   if ($("adv-new")) $("adv-new").onclick = function(){ ADV.cur = ""; advSave(); renderAsesor(); setTimeout(function(){ if ($("adv-q")) $("adv-q").focus(); }, 30); };
   if ($("adv-review")) $("adv-review").onclick = function(){ var r = advStrip._review; if (!r) return; r.msg.reviewed = true; read(); ADV.cur = r.t.id; advAsk(advReviewText(r.plan)); };
   b.querySelectorAll("[data-advex]").forEach(function(x){ x.onclick = function(){ $("adv-q").value = x.getAttribute("data-advex"); ADVFORM.draft = $("adv-q").value; advFormSave(); $("adv-q").focus(); }; });
@@ -7411,11 +7417,15 @@ function advRes(b){
 }
 
 /* ---------- mis negocios y lo que la asesora recuerda ---------- */
+function advBizFields(z, i, more){
+  return ADV_BIZF.filter(function(f){ return !!f[4] === more; }).map(function(f){ var id = "bz-" + i + "-" + f[0]; return "<div class='f'" + (f[2] === "area" ? " style='grid-column:1/-1'" : "") + "><label for='" + id + "'>" + f[1] + "</label>" + (f[2] === "area" ? "<textarea id='" + id + "' rows='" + (f[0] === "goal" ? 2 : 3) + "' data-bz='" + f[0] + "' placeholder='" + esc(f[3]) + "'>" + esc(z[f[0]] || "") + "</textarea>" : "<input id='" + id + "' type='text' data-bz='" + f[0] + "' placeholder='" + esc(f[3]) + "' value='" + esc(z[f[0]] || "") + "'>") + "</div>"; }).join("");
+}
 function advNeg(b){
-  var h = "<div class='box' style='background:var(--soft)'><b>Cuéntale a tu asesora cada negocio una sola vez</b><p style='margin:0'>Lo usa en cada respuesta, junto con tus páginas y tus números de PageBloom. Puedes escribir como hablas; no tiene que quedar perfecto.</p></div>";
+  var h = "<div class='box' style='background:var(--soft)'><b>Solo lo esencial, una sola vez</b><p style='margin:0'>Tu meta, qué vendes con sus números y dónde te encuentran. Con eso tu asesora arma tu plan; lo demás lo deduce de tus páginas y tus resultados.</p></div>";
   ADV.biz.forEach(function(z, i){
     h += "<details class='box adv-biz'" + (ADVFORM.open === z.id ? " open" : "") + " data-bizid='" + z.id + "'><summary><b>" + esc(z.name || "Negocio sin nombre") + "</b>" + (z.what ? " <small class='adv-muted'>· " + esc(String(z.what).slice(0, 80)) + "</small>" : "") + "</summary><div class='adv-form'>" +
-      ADV_BIZF.map(function(f){ var id = "bz-" + i + "-" + f[0]; return "<div class='f'" + (f[2] === "area" ? " style='grid-column:1/-1'" : "") + "><label for='" + id + "'>" + f[1] + "</label>" + (f[2] === "area" ? "<textarea id='" + id + "' rows='3' data-bz='" + f[0] + "' placeholder='" + esc(f[3]) + "'>" + esc(z[f[0]] || "") + "</textarea>" : "<input id='" + id + "' type='text' data-bz='" + f[0] + "' placeholder='" + esc(f[3]) + "' value='" + esc(z[f[0]] || "") + "'>") + "</div>"; }).join("") +
+      advBizFields(z, i, false) +
+      "<details class='adv-more' style='grid-column:1/-1'><summary>Más detalles (opcional): tu clienta, tu competencia, qué ha funcionado</summary><p class='adv-muted' style='margin:6px 0 0'>No hace falta llenarlo: tu asesora lo deduce de tus páginas y tus números. Úsalo solo si quieres corregirla.</p><div class='adv-form' style='margin-top:8px'>" + advBizFields(z, i, true) + "</div></details>" +
       advSalesBox(z, i) + "<div style='grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;align-items:center'><span class='photo-msg' data-bzmsg role='status'>Se guarda solo mientras escribes.</span><button class='btn sm primary' type='button' data-bzinf='" + z.id + "'>🔎 Investigación profunda</button><button class='btn sm' type='button' data-bzask='" + z.id + "'>✨ Diagnóstico rápido</button><button class='btn sm' type='button' data-bzdel='" + z.id + "'>Borrar negocio</button></div></div></details>";
   });
   h += "<div style='display:flex;gap:8px;flex-wrap:wrap'><button class='btn primary sm' type='button' id='bz-add'>+ Añadir un negocio</button>" + (SET.profile && SET.profile.offer && !ADV.biz.length ? "<button class='btn sm' type='button' id='bz-imp'>Usar mi perfil de Estrategia IA</button>" : "") + "</div>";
