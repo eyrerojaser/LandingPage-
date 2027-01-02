@@ -646,6 +646,7 @@ async function handle(req, url, route, m) {
       const items = (Array.isArray(b.items) ? b.items : []).slice(0, 30).map((x) => ({
         id: clip(x.id, 40).replace(/[^\w-]/g, "") || Math.random().toString(36).slice(2, 10),
         name: clip(x.name, 60), url: okUrl(x.url), kind: x.kind === "agente" ? "agente" : "",
+        nivel: ["prio", "calentando", "pausa"].includes(x.nivel) ? x.nivel : "", vende: clip(x.vende, 400),
         links: (Array.isArray(x.links) ? x.links : []).slice(0, 8).map((l) => ({ label: clip(l.label, 40), url: okUrl(l.url) })).filter((l) => l.label && l.url),
       })).filter((x) => x.name);
       await store("panel").setJSON("negocios", { items });

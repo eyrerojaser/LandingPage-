@@ -103,9 +103,17 @@ function parseJSON(text) {
 }
 export async function makeHoy(s, now, t, noimg) {
   const ps = store("panel"), en = s.lang === "en";
-  const [planD, pagesD, home, hist] = await Promise.all([ps.get("plan", { type: "json" }), ps.get("pages", { type: "json" }), ps.get("home", { type: "json" }), ps.get("hoy-hist", { type: "json" })]);
+  const [planD, pagesD, home, hist, negD] = await Promise.all([ps.get("plan", { type: "json" }), ps.get("pages", { type: "json" }), ps.get("home", { type: "json" }), ps.get("hoy-hist", { type: "json" }), ps.get("negocios", { type: "json" })]);
   const plan = (planD && planD.items) || [];
   const item = plan.filter((x) => x.date === now.date && SOCIAL[x.type] && x.status !== "hecho" && !x.done).sort((a, b) => String(a.time || "99").localeCompare(String(b.time || "99")))[0];
+  // ¿Para qué negocio es hoy? Los de prioridad se turnan; los que «calientan» salen martes, jueves y sábado; los que están en pausa, nunca.
+  const bizs = ((negD && negD.items) || []).filter((n) => n.kind !== "agente");
+  const prio = bizs.filter((n) => n.nivel === "prio"), warm = bizs.filter((n) => n.nivel === "calentando");
+  const dn = Math.floor(Date.parse(now.date + "T12:00:00Z") / 864e5), wd = new Date(now.date + "T12:00:00Z").getUTCDay();
+  let biz = null;
+  if (item && item.neg) biz = bizs.find((n) => n.name === item.neg) || null;
+  if (!biz && !item) { if (warm.length && [2, 4, 6].includes(wd)) biz = warm[Math.floor(dn / 7) % warm.length]; else if (prio.length) biz = prio[dn % prio.length]; }
+  const bizIg = biz ? ((biz.links || []).find((l) => /instagram/i.test(l.label + " " + l.url)) || {}).url || (/instagram\.com/i.test(biz.url || "") ? biz.url : "") : "";
   const pages = ((pagesD && pagesD.pages) || []).filter((p) => p.data && p.data.fileName && p.publishedFile !== false).map((p) => ({ file: p.data.fileName, name: p.data.name || p.data.title || p.data.fileName, tpl: p.data.template || p.template || "" })).slice(0, 25);
   const prof = s.profile || {};
   const past = ((hist && hist.items) || []).slice(-14).map((x) => "- " + x).join("\n");
@@ -114,15 +122,16 @@ export async function makeHoy(s, now, t, noimg) {
     "\nNombre: " + clip((home && home.name) || s.senderName || (t && t.name) || "", 80) +
     "\n\nSUS PÁGINAS PUBLICADAS (archivo | nombre)\n" + (pages.map((p) => p.file + " | " + p.name).join("\n") || "(ninguna)") +
     (item ? "\n\nLO QUE TIENE EN SU CALENDARIO PARA HOY\nTipo: " + SOCIAL[item.type] + "\nTítulo: " + clip(item.title, 200) + (item.script ? "\nGuion o notas: " + clip(item.script, 1500) : "") + (item.page ? "\nPágina que promociona: " + item.page : "") + "\nUsa esto como base: respeta el tema y el tipo." : "\n\nHoy no tiene nada en su calendario: elige tú la mejor publicación para hoy (alterna entre enseñar algo útil, contar algo personal, mostrar un producto o freebie, y responder una duda de sus clientas).") +
+    (biz ? "\n\nHOY LA PUBLICACIÓN ES PARA ESTE NEGOCIO (solo de este negocio, para su cuenta)\nNegocio: " + biz.name + (biz.vende ? "\nLo que vende: " + clip(biz.vende, 400) : "") + (biz.url ? "\nSu web: " + biz.url : "") + (bizIg ? "\nSu Instagram: " + bizIg : "") + (biz.nivel === "prio" ? "\nEs uno de sus negocios de ingreso: que la publicación acerque a vender uno de sus productos (sin sonar a anuncio)." : biz.nivel === "calentando" ? "\nEsta cuenta se está calentando: busca alcance y comunidad (proceso, inspiración, detrás de cámaras), sin vender todavía." : "") : "") +
     (past ? "\n\nYA PUBLICÓ ESTOS DÍAS (no repitas tema ni gancho)\n" + past : "") +
     "\n\nResponde SOLO con este JSON:\n{\"titulo\":\"tema en 4-8 palabras\",\"tipo\":\"post|reel|story|pin\",\"gancho\":\"primera frase que engancha, máx. 12 palabras\",\"texto\":\"el texto completo para publicar: gancho, 3-6 frases cortas con saltos de línea, y una llamada a la acción clara\",\"hashtags\":\"5-8 hashtags\",\"visual\":\"qué mostrar en la imagen o qué grabar, en 1-2 frases\",\"imagen\":\"descripción EN INGLÉS para un generador de imágenes: foto realista y estética, sin texto ni letras ni logos, colores suaves\",\"pagina\":\"archivo de la página que promociona o vacío\",\"hora\":\"mejor hora para publicar, HH:MM\"}";
   const sys = "Eres la community manager de una emprendedora que vende productos digitales. Escribes como habla ella: cálida, cercana, frases cortas, primera persona, sin clichés de marketing ni promesas exageradas. Todo concreto y listo para publicar tal cual. Respondes SOLO con JSON válido, sin markdown.";
   const out = parseJSON(await askHaiku(s, sys, prompt, en));
   const pg = pages.find((p) => p.file === out.pagina);
-  const post = { titulo: clip(out.titulo, 120), tipo: ["post", "reel", "story", "pin"].includes(out.tipo) ? out.tipo : (item && ["reel", "story", "pin"].includes(item.type) ? item.type : "post"), gancho: clip(out.gancho, 200), texto: String(out.texto || "").slice(0, 3000), hashtags: clip(out.hashtags, 300), visual: clip(out.visual, 400), hora: /^\d{2}:\d{2}$/.test(out.hora || "") ? out.hora : "", pagina: pg ? pg.file : "", paginaNombre: pg ? pg.name : "", itemId: item ? item.id : "", img: "" };
+  const post = { titulo: clip(out.titulo, 120), tipo: ["post", "reel", "story", "pin"].includes(out.tipo) ? out.tipo : (item && ["reel", "story", "pin"].includes(item.type) ? item.type : "post"), gancho: clip(out.gancho, 200), texto: String(out.texto || "").slice(0, 3000), hashtags: clip(out.hashtags, 300), visual: clip(out.visual, 400), hora: /^\d{2}:\d{2}$/.test(out.hora || "") ? out.hora : "", pagina: pg ? pg.file : "", paginaNombre: pg ? pg.name : "", itemId: item ? item.id : "", img: "", neg: biz ? biz.name : (item && item.neg) || "", negIg: bizIg };
   const hoy = { date: now.date, made: Date.now(), post };
   await ps.setJSON("hoy", hoy);
-  const h = (hist && hist.items) || []; h.push(post.titulo); await ps.setJSON("hoy-hist", { items: h.slice(-30) });
+  const h = (hist && hist.items) || []; h.push((post.neg ? post.neg + ": " : "") + post.titulo); await ps.setJSON("hoy-hist", { items: h.slice(-30) });
   // La imagen, con Runway (si está conectado y no lo apagaste)
   if (!noimg && s.runwayKey && (s.avisos || {}).img !== false && out.imagen) {
     try {

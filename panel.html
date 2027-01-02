@@ -247,6 +247,13 @@ a.btn{text-decoration:none;color:inherit}
 .pr-money{font-size:14px;color:var(--muted)}.pr-money b{font:400 26px var(--f-head);color:var(--fg)}
 .pr-nums{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}.pr-nums div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}.pr-nums dt{font-size:12px;color:var(--muted)}.pr-nums dd{margin:0;font-weight:600}
 .pr-note{margin:0;font-size:14px}.pr-foot{color:var(--muted)}
+.neg-nv{justify-self:start;display:inline-flex;gap:4px;align-items:center;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--soft)}
+.neg-nv.nv-prio{background:#FCEBD8;color:#8A4B00}.neg-nv.nv-calentando{background:#EAF5EE;color:#2E7D4F}.neg-nv.nv-pausa{background:var(--line);color:var(--muted)}
+.neg-nv.nv-none{border:1px dashed var(--line);background:none;color:var(--accent);cursor:pointer;font:inherit;font-size:12px}
+.neg-vende{margin:0;font-size:14px;color:var(--muted)}.neg-vende b{color:var(--fg)}
+.neg-pause{margin-top:16px}.neg-pause summary{cursor:pointer;font-weight:600;color:var(--muted)}
+.neg-nvsel{display:grid;gap:6px}.neg-nvo{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:9px 12px;cursor:pointer}
+.neg-nvo input{margin-top:3px;accent-color:var(--accent)}.neg-nvo span{display:grid}.neg-nvo small{color:var(--muted);font-weight:400}
 .neg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
 .neg-card{display:grid;gap:12px;align-content:start}
 .neg-top{display:flex;gap:12px;align-items:center}
@@ -3212,13 +3219,16 @@ function embudo(st, subs){
 function taskTitle(t){ return String(t || "").replace(/^\s*TAREA\s+YEYI\s*[:\-–—]?\s*/i, "") || t; }
 function renderTareas(){
   var v = $("view-tareas"); if (!v) return;
+  if (!NEG && !renderTareas.l){ renderTareas.l = 1; api("GET", "negocios").then(function(d){ NEG = NEG || d.items || []; if (curTab === "tareas") renderTareas(); }, function(){}); }
   if (!PLAN){ v.innerHTML = "<p>Cargando…</p>"; loadPlan().then(renderTareas, function(e){ v.innerHTML = "<p>" + esc(apiError(e)) + "</p>"; }); return; }
   var today = todayStr(0), T = PLAN.filter(function(x){ return x.type === "task"; });
   var late = T.filter(function(x){ return !x.done && x.date < today; }).sort(function(a, b){ return a.date.localeCompare(b.date); });
   var now = T.filter(function(x){ return !x.done && x.date === today; });
   var next = T.filter(function(x){ return !x.done && x.date > today; }).sort(function(a, b){ return (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")); });
   var done = T.filter(function(x){ return x.done && x.date >= addDays(today, -30); }).sort(function(a, b){ return b.date.localeCompare(a.date); });
-  var row = function(it, showDate){ return "<div class='tk-row" + (it.done ? " done" : "") + "'><input type='checkbox' data-tkdone='" + esc(it.id) + "'" + (it.done ? " checked" : "") + " aria-label='" + esc(tr("Hecha")) + "'><button type='button' class='tk-t' data-tked='" + esc(it.id) + "'><span class='notr'>" + esc(taskTitle(it.title)) + "</span>" + (it.script ? "<small class='notr'>" + esc(String(it.script).slice(0, 120)) + "</small>" : "") + "</button>" + (showDate ? "<small class='tk-d" + (it.date < today && !it.done ? " late" : "") + "'>" + esc(fmtDay(it.date)) + "</small>" : (it.time ? "<small class='tk-d'>" + esc(it.time) + "</small>" : "")) + "</div>"; };
+  var row = function(it, showDate){ return "<div class='tk-row" + (it.done ? " done" : "") + "'><input type='checkbox' data-tkdone='" + esc(it.id) + "'" + (it.done ? " checked" : "") + " aria-label='" + esc(tr("Hecha")) + "'><button type='button' class='tk-t' data-tked='" + esc(it.id) + "'><span class='notr'>" + esc(taskTitle(it.title)) + "</span>" + (it.neg ? "<small class='notr'>" + esc(it.neg) + "</small>" : "") + (it.script ? "<small class='notr'>" + esc(String(it.script).slice(0, 120)) + "</small>" : "") + "</button>" + (showDate ? "<small class='tk-d" + (it.date < today && !it.done ? " late" : "") + "'>" + esc(fmtDay(it.date)) + "</small>" : (it.time ? "<small class='tk-d'>" + esc(it.time) + "</small>" : "")) + "</div>"; };
+  var lvl = function(it){ var n = (NEG || []).filter(function(x){ return x.name === it.neg; })[0]; return n ? nivOrder(n) : 2; };
+  [late, now, next].forEach(function(l){ l.sort(function(a, b){ return lvl(a) - lvl(b) || (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")); }); });
   var sec = function(t, list, showDate, cls){ return list.length ? "<section class='box tk-sec " + (cls || "") + "'><b>" + t + " <span class='tk-n'>" + list.length + "</span></b>" + list.map(function(it){ return row(it, showDate); }).join("") + "</section>" : ""; };
   var h = "<div class='home-head'><div><h2>Mis tareas</h2><p>Tus pendientes, aparte de las publicaciones. Tus agentes también te las pueden poner aquí.</p></div></div>" +
     "<form class='box tk-add' id='tk-form'><input type='text' id='tk-new' placeholder='" + esc(tr("Nueva tarea… ej.: llamar a la imprenta")) + "' aria-label='" + esc(tr("Nueva tarea")) + "' maxlength='200'><input type='date' id='tk-date' value='" + today + "' aria-label='" + esc(tr("Fecha")) + "'><button class='btn primary' type='submit'>Agregar</button></form>" +
@@ -3273,8 +3283,15 @@ function renderPromos(){
 var NEG = null, NEGCHK = {};
 function negHost(u){ try{ return new URL(u).hostname.replace(/^www\./, ""); }catch(_){ return ""; } }
 function negSave(){ return api("PUT", "negocios", {items:NEG}).then(function(r){ NEG = r.items; }); }
+var NIVEL = {prio:["💰","Prioridad","Genera ingresos ahora"], calentando:["🌱","Calentando","Crecer la cuenta, sin vender todavía"], pausa:["⏸️","En pausa","Guardado, sin pedirte nada"]};
+function nivOrder(n){ return {prio:0, calentando:1, "":2, pausa:3}[n.nivel || ""]; }
 function negSeed(){
   var ch = false;
+  if (store("lp-nivseed") !== "1"){
+    var D = [[/eyre\s*digital/i, "prio", "Productos digitales, suscripciones a PageBloom (cada clienta con su propia página) y apps con prompts"], [/naci[oó]\s*la\s*reina/i, "prio", "Papelería digital, journals y diarios, y la app"], [/shoe|zapato/i, "calentando", "Diseño de zapatos (largo plazo)"], [/queen/i, "pausa", ""], [/no\s*pienso/i, "pausa", ""]];
+    NEG.forEach(function(n){ if (n.kind === "agente" || n.nivel) return; D.forEach(function(d){ if (d[0].test(n.name)){ n.nivel = d[1]; if (!n.vende && d[2]) n.vende = d[2]; ch = true; } }); });
+    store("lp-nivseed", "1");
+  }
   if (!NEG.some(function(x){ return x.kind === "agente"; }) && store("lp-agseed") !== "1"){ NEG = [{id:"dot", name:"Dot (ChatGPT)", url:"https://chatgpt.com/dots", kind:"agente", links:[]}, {id:"lu", name:"Lu (Meta Muse)", url:"https://www.meta.ai/", kind:"agente", links:[]}].concat(NEG); store("lp-agseed", "1"); ch = true; } if (!NEG.some(function(x){ return /edigital-videos/.test(x.url || ""); }) && store("lp-edvseed") !== "1"){ NEG.push({id:"edv", name:"EDigital Videos", url:"https://edigital-videos.netlify.app/", kind:"agente", links:[]}); store("lp-edvseed", "1"); ch = true; } 
   if (ch) negSave();
 }
@@ -3284,21 +3301,26 @@ function renderNegocios(){
   if (!NEG){ v.innerHTML = "<p>Cargando…</p>"; api("GET", "negocios").then(function(d){ NEG = d.items || []; renderNegocios(); negCheck(); }, function(e){ v.innerHTML = "<p>" + esc(apiError(e)) + "</p>"; }); return; }
   var h = "<div class='home-head'><div><h2>Mis negocios</h2><p>Todos tus negocios en un solo lugar. Ábrelos aquí mismo, sin buscar enlaces.</p></div><button class='btn primary' type='button' id='neg-add'>+ Agregar negocio</button></div>";
   if (!NEG.length) h += "<div class='box'><p class='hoy-empty'>Todavía no agregas ningún negocio. Agrega tu página web, tu tienda o tu Instagram.</p></div>";
-  var AG = NEG.filter(function(n){ return n.kind === "agente"; }), BIZ = NEG.filter(function(n){ return n.kind !== "agente"; });
+  var AG = NEG.filter(function(n){ return n.kind === "agente"; }), ALLB = NEG.filter(function(n){ return n.kind !== "agente"; }).sort(function(a, b){ return nivOrder(a) - nivOrder(b); });
+  var BIZ = ALLB.filter(function(n){ return n.nivel !== "pausa"; }), PAUSE = ALLB.filter(function(n){ return n.nivel === "pausa"; });
   h += "<section class='box neg-ag'><div><b>🤖 Mis agentes y apps</b><small>Ábrelos desde aquí. Lo que preparen o te envíen te queda guardado en PageBloom.</small></div><div class='neg-acts'>" +
     AG.map(function(n){ return "<span class='neg-agb'><a class='btn primary' href='" + esc(n.url) + "' target='_blank' rel='noopener'><span class='notr'>" + esc(n.name) + "</span> ↗</a><button class='neg-ed' type='button' data-neged='" + esc(n.id) + "' aria-label='" + esc(tr("Editar")) + "'>Editar</button></span>"; }).join("") +
     "<button class='btn' type='button' id='neg-agadd'>+ Agente</button><button class='btn' type='button' id='neg-agcon'>Conectar mis agentes</button></div></section>";
-  h += "<div class='neg-grid'>" + BIZ.map(function(n){
-    var c = NEGCHK[n.id], host = negHost(n.url);
+  var card = function(n){
+    var c = NEGCHK[n.id], host = negHost(n.url), nv = NIVEL[n.nivel];
     var st = !n.url ? "" : !c ? "<span class='neg-st'><i class='dot wait'></i><span>Revisando…</span></span>" : c.ok ? "<span class='neg-st'><i class='dot on'></i><span>En línea</span> <span class='notr'>· " + (c.ms / 1000).toFixed(1) + " s</span></span>" : "<span class='neg-st'><i class='dot off'></i><span>No responde</span></span>";
     return "<article class='box neg-card'><div class='neg-top'>" +
       (host ? "<img class='neg-fav' src='https://www.google.com/s2/favicons?sz=64&domain=" + encodeURIComponent(host) + "' alt='' width='36' height='36' loading='lazy' onerror=\"this.replaceWith(Object.assign(document.createElement('span'),{className:'neg-fav neg-ini',textContent:'" + esc(n.name.charAt(0).toUpperCase()).replace(/'/g, "") + "'}))\">" : "<span class='neg-fav neg-ini'>" + esc(n.name.charAt(0).toUpperCase()) + "</span>") +
       "<div class='neg-id'><b class='notr'>" + esc(n.name) + "</b>" + (host ? "<small class='notr'>" + esc(host) + "</small>" : "") + "</div><button class='neg-ed' type='button' data-neged='" + n.id + "' aria-label='Editar'>Editar</button></div>" +
+      (nv ? "<span class='neg-nv nv-" + n.nivel + "'><span aria-hidden='true'>" + nv[0] + "</span> <span>" + nv[1] + "</span></span>" : "<button type='button' class='neg-nv nv-none' data-neged='" + n.id + "'>Ponle su prioridad</button>") +
+      (n.vende ? "<p class='neg-vende'><b>Vende:</b> <span class='notr'>" + esc(n.vende) + "</span></p>" : "") +
       st +
       "<div class='neg-acts'>" + (n.url ? (c && c.frame ? "<button class='btn sm primary' type='button' data-negview='" + n.id + "'>Ver aquí</button>" : "") + "<a class='btn sm' href='" + esc(n.url) + "' target='_blank' rel='noopener'>Abrir ↗</a>" : "") + "</div>" +
       (n.links && n.links.length ? "<div class='neg-links'>" + n.links.map(function(l){ return "<a href='" + esc(l.url) + "' target='_blank' rel='noopener' class='chip notr'>" + esc(l.label) + " ↗</a>"; }).join("") + "</div>" : "") +
       "</article>";
-  }).join("") + "</div>";
+  };
+  h += "<div class='neg-grid'>" + BIZ.map(card).join("") + "</div>";
+  if (PAUSE.length) h += "<details class='neg-pause'><summary>⏸️ <span>En pausa</span> <span class='tk-n'>" + PAUSE.length + "</span></summary><div class='neg-grid' style='margin-top:12px'>" + PAUSE.map(card).join("") + "</div></details>";
   v.innerHTML = h;
   $("neg-add").onclick = function(){ negEdit(null); };
   $("neg-agadd").onclick = function(){ negEdit(null, "agente"); };
@@ -3326,6 +3348,8 @@ function negEdit(id, kind){
   openModal(id ? "Editar negocio" : "Agregar negocio",
     "<div style='display:grid;gap:14px'><div class='f'><label for='ng-n'>Nombre</label><input type='text' id='ng-n' value='" + esc(n.name) + "' placeholder='" + esc(tr("Ej.: Queen Spiritual")) + "'></div>" +
     "<div class='f'><label for='ng-u'>Dirección de la página</label><input type='text' id='ng-u' value='" + esc(n.url) + "' placeholder='https://…'></div>" +
+    (n.kind === "agente" ? "" : "<div class='f'><label>Prioridad</label><div class='neg-nvsel' role='radiogroup'>" + ["prio","calentando","pausa"].map(function(k){ return "<label class='neg-nvo'><input type='radio' name='ng-nv' value='" + k + "'" + (n.nivel === k ? " checked" : "") + "><span><b>" + NIVEL[k][0] + " " + esc(tr(NIVEL[k][1])) + "</b><small>" + esc(tr(NIVEL[k][2])) + "</small></span></label>"; }).join("") + "</div></div>" +
+    "<div class='f'><label for='ng-v'>¿Qué vende?</label><input type='text' id='ng-v' value='" + esc(n.vende || "") + "' maxlength='400' placeholder='" + esc(tr("Ej.: journals, papelería digital y la app")) + "'><small>Tus agentes y tu publicación de cada día usan esto.</small></div>") +
     "<div class='f'><label>Otros enlaces de este negocio</label><small>Su panel de administración, su Instagram, su tienda de Etsy, su Stripe…</small><div id='ng-links' style='display:grid;gap:8px;margin-top:6px'></div><button class='btn sm' type='button' id='ng-addl' style='justify-self:start;margin-top:6px'>+ Agregar enlace</button></div>" +
     "<div class='modal-row' style='justify-content:space-between'>" + (id ? "<button class='btn sm' type='button' id='ng-del'>Quitar este negocio</button>" : "<span></span>") + "<button class='btn primary' type='button' id='ng-save'>Guardar</button></div><div class='photo-msg' id='ng-msg' role='status'></div></div>");
   var read = function(){ document.querySelectorAll("[data-ll]").forEach(function(el){ var i = +el.getAttribute("data-ll"); links[i] = {label:el.value.trim(), url:(document.querySelector("[data-lu='" + i + "']") || {}).value.trim()}; }); };
@@ -3336,7 +3360,8 @@ function negEdit(id, kind){
   $("ng-save").onclick = function(){
     read();
     var name = $("ng-n").value.trim(); if (!name){ $("ng-msg").textContent = tr("Ponle un nombre."); return; }
-    var it = {id:n.id || ("n" + Date.now().toString(36)), name:name, kind:n.kind || "", url:fix($("ng-u").value), links:links.filter(function(l){ return l.label && l.url; }).map(function(l){ return {label:l.label, url:fix(l.url)}; })};
+    var nvEl = document.querySelector("input[name='ng-nv']:checked");
+    var it = {id:n.id || ("n" + Date.now().toString(36)), name:name, kind:n.kind || "", nivel:nvEl ? nvEl.value : (n.nivel || ""), vende:$("ng-v") ? $("ng-v").value.trim() : (n.vende || ""), url:fix($("ng-u").value), links:links.filter(function(l){ return l.label && l.url; }).map(function(l){ return {label:l.label, url:fix(l.url)}; })};
     if (id) NEG = NEG.map(function(x){ return x.id === id ? it : x; }); else NEG.push(it);
     $("ng-msg").textContent = tr("Guardando…");
     negSave().then(function(){ closeModal(); renderNegocios(); negCheck(); }, function(e){ $("ng-msg").textContent = apiError(e); });
@@ -3375,7 +3400,7 @@ function openAgentes(){
 /* ===== MI MATERIAL: tus fotos y videos, por negocio ===== */
 var MAT = null, MATF = "", MATNEG = "";
 function matLoad(){ return Promise.all([api("GET", "material"), NEG ? Promise.resolve({items:NEG}) : api("GET", "negocios")]).then(function(r){ MAT = r[0].items || []; NEG = r[1].items || []; }); }
-function bizList(){ return (NEG || []).filter(function(n){ return n.kind !== "agente"; }); }
+function bizList(){ return (NEG || []).filter(function(n){ return n.kind !== "agente"; }).sort(function(a, b){ return nivOrder(a) - nivOrder(b); }); }
 function negName(id){ var n = (NEG || []).filter(function(x){ return x.id === id; })[0]; return n ? n.name : ""; }
 function renderMaterial(msg){
   var v = $("view-material"); if (!v) return;
@@ -3494,7 +3519,7 @@ function hoyPost(){
   var nr = rachaDays(HOY.racha);
   box.innerHTML = "<div class='hoy-pg'>" +
     "<div class='hoy-img'>" + (p.img ? "<img src='" + esc(p.img) + "' alt='Imagen para tu publicación de hoy'>" : "<div class='hoy-noimg'><span aria-hidden='true'>📷</span><b>Qué mostrar</b><p class='notr'>" + esc(p.visual) + "</p>" + (SET.vidai && (h.made > Date.now() - 4 * 60000) ? "<small>La imagen se está creando…</small>" : "") + "</div>") + "</div>" +
-    "<div class='hoy-txt'><div class='hoy-chips'><span class='chip'>" + esc(TIPOS[p.tipo] || "Post") + "</span>" + (p.hora ? "<span class='chip'>Mejor hora " + esc(p.hora) + "</span>" : "") + (p.itemId ? "<span class='chip'>De tu calendario</span>" : "") + "</div>" +
+    "<div class='hoy-txt'><div class='hoy-chips'><span class='chip'>" + esc(TIPOS[p.tipo] || "Post") + "</span>" + (p.hora ? "<span class='chip'>Mejor hora " + esc(p.hora) + "</span>" : "") + (p.itemId ? "<span class='chip'>De tu calendario</span>" : "") + (p.neg ? "<span class='chip'><span>Para</span> <b class='notr'>" + esc(p.neg) + "</b></span>" : "") + (p.negIg ? "<a class='chip' href='" + esc(p.negIg) + "' target='_blank' rel='noopener'>Instagram ↗</a>" : "") + "</div>" +
     "<h3 class='notr'>" + esc(p.titulo) + "</h3>" +
     "<div class='hoy-copy notr' id='hoy-copy'>" + esc(p.texto) + (p.hashtags ? "<span class='hoy-tags'>" + esc(p.hashtags) + "</span>" : "") + "</div>" +
     (link ? "<p class='hoy-link'>Enlace para tu bio o historia: <a href='" + esc(link) + "' target='_blank' rel='noopener' class='notr'>" + esc(link.replace(/^https?:\/\//, "")) + "</a></p>" : "") +
