@@ -551,6 +551,7 @@ table.num small{color:var(--muted)}
 /* asistente */
 .co-form{gap:16px}
 .co-kit{gap:14px}
+.ci-redes{display:flex;gap:8px;flex-wrap:wrap}.ci-red{display:inline-flex;align-items:center;gap:2px}.ci-red .chip{cursor:pointer;border:1px solid var(--line);background:var(--bg)}.ci-red .chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}.ci-red a{padding:4px 6px;color:var(--muted);text-decoration:none}
 .ci-media{display:flex;gap:8px;flex-wrap:wrap}.ci-mth{position:relative;width:72px;height:90px;border-radius:10px;overflow:hidden;background:#0D0B0C;display:block}
 .ci-mth img,.ci-mth video{width:100%;height:100%;object-fit:cover}.ci-mth span{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:20px;text-shadow:0 1px 4px rgba(0,0,0,.6)}
 .co-more{border:1px solid var(--line);border-radius:12px;padding:10px 14px}.co-more summary{cursor:pointer;font-weight:600}.co-more summary small{font-weight:400;color:var(--muted)}.co-more .ci-row{margin-top:10px}
@@ -4939,9 +4940,10 @@ function openCalItem(src){
       "<div class='ci-row'><div class='f'><label for='ci-date'>Día</label><input type='date' id='ci-date' value='" + esc(it.date) + "'></div>" +
       "<div class='f'><label for='ci-time'>Hora</label><input type='time' id='ci-time' value='" + esc(it.time || "") + "'></div>" +
       "<div class='f'><label for='ci-st'>Estado</label><select id='ci-st'>" + CSTATUS.map(function(s){ return "<option value='" + s[0] + "'" + (s[0] === it.status ? " selected" : "") + ">" + s[1] + "</option>"; }).join("") + "</select></div></div>" +
-      "<div class='ci-row'><div class='f'><label for='ci-neg'>Negocio y cuenta</label><div style='display:flex;gap:6px;align-items:center'><select id='ci-neg' style='flex:1;min-width:0'><option value=''>Sin negocio</option>" + negOpts + "</select><span id='ci-ig'></span></div></div></div>" +
+      "<div class='ci-row'><div class='f'><label for='ci-neg'>Negocio y cuenta</label><select id='ci-neg'><option value=''>Sin negocio</option>" + negOpts + "</select></div></div>" +
+      "<div class='f' id='ci-redes-f'><label>¿Dónde se publica?</label><div id='ci-redes' class='ci-redes'></div></div>" +
       (media.length ? "<div class='f'><label>Material de esta publicación</label><div class='ci-media'>" + media.map(function(x){ return "<a href='" + esc(x.url) + "' target='_blank' rel='noopener' class='ci-mth'>" + (x.kind === "video" ? "<video src='" + esc(x.url) + "#t=0.5' preload='metadata' muted playsinline></video><span>▶</span>" : "<img src='" + esc(x.url) + "' alt=''>") + "</a>"; }).join("") + "</div></div>" : "") +
-      "<div class='ci-row'><div class='f'><label for='ci-page' id='ci-page-l'>Página que promociona</label><select id='ci-page'><option value=''>Ninguna</option>" + pageOpts + "</select></div>" +
+      "<div class='ci-row'><div class='f'><label for='ci-page' id='ci-page-l'>Enlace que promociona</label><select id='ci-page'></select></div>" +
       "<div class='f' id='ci-dsg-f'><label for='ci-dsg'>Diseño</label><div style='display:flex;gap:6px'><select id='ci-dsg' style='flex:1;min-width:0'><option value=''>Ninguno</option>" + dOpts + "</select><button class='btn sm' type='button' id='ci-dsg-open'>Abrir</button></div></div></div>" +
       "<label class='ci-check' id='ci-pub-row'><input type='checkbox' id='ci-pub'" + (it.publish ? " checked" : "") + "> <span><b>Que la página salga sola ese día y a esa hora.</b> Hasta entonces, quien abra el enlace ve «Muy pronto» y no aparece en tu menú.</span></label>" +
       "<div id='ci-mail' class='ci-mail'><div class='f'><label for='ci-sub'>Asunto del correo</label><input type='text' id='ci-sub' value='" + esc(it.subject || "") + "'></div>" +
@@ -4952,18 +4954,34 @@ function openCalItem(src){
       "<div class='modal-row' style='justify-content:space-between;flex-wrap:wrap;gap:8px'><div style='display:flex;gap:8px;flex-wrap:wrap'><button class='btn primary' type='button' id='ci-save'>Guardar</button><button class='btn' type='button' id='ci-coach'>✨ Prepararlo con el Asistente</button></div>" +
       "<div style='display:flex;gap:8px;flex-wrap:wrap'>" + (isNew ? "" : "<button class='btn sm' type='button' id='ci-dup'>Duplicar</button><button class='btn sm danger' type='button' id='ci-del'>Borrar</button>") + "</div></div>" +
       "<div class='photo-msg' id='ci-msg' role='status'></div></div>", true);
-    var igBtn = function(){
-      var n = bizs.filter(function(x){ return x.name === $("ci-neg").value; })[0];
-      var links = n ? (n.links || []).filter(function(l){ return /instagram|facebook|tiktok|youtube|pinterest/i.test(l.label + " " + l.url); }) : [];
-      $("ci-ig").innerHTML = links.map(function(l){ return "<a class='btn sm' href='" + esc(l.url) + "' target='_blank' rel='noopener'><span class='notr'>" + esc(l.label) + "</span> ↗</a>"; }).join(" ");
+    // Redes del negocio (dónde se publica) y enlaces que puede promocionar
+    var SOC = /instagram|facebook|tiktok|youtube|pinterest|threads|linkedin|etsy/i;
+    var redesSel = Array.isArray(it.redes) ? it.redes.slice() : null;
+    var bizNow = function(){ return bizs.filter(function(x){ return x.name === $("ci-neg").value; })[0]; };
+    var socials = function(n){ var l = n ? (n.links || []).filter(function(x){ return SOC.test(x.label + " " + x.url); }) : []; if (n && SOC.test(n.url || "") && !l.some(function(x){ return x.url === n.url; })) l.unshift({label:/instagram/i.test(n.url) ? "Instagram" : negHost(n.url), url:n.url}); return l; };
+    var drawRedes = function(){
+      var n = bizNow(), l = socials(n), box = $("ci-redes");
+      if (redesSel === null) redesSel = l.filter(function(x){ return /instagram/i.test(x.label + " " + x.url); }).map(function(x){ return x.label; }).slice(0, 1);
+      box.innerHTML = l.length ? l.map(function(x){ var on = redesSel.indexOf(x.label) >= 0; return "<span class='ci-red'><button type='button' class='chip" + (on ? " on" : "") + "' aria-pressed='" + on + "' data-red='" + esc(x.label) + "'>" + (on ? "✓ " : "") + "<span class='notr'>" + esc(x.label) + "</span></button><a href='" + esc(x.url) + "' target='_blank' rel='noopener' aria-label='" + esc(tr("Abrir")) + " " + esc(x.label) + "'>↗</a></span>"; }).join("") :
+        "<small style='color:var(--muted)'>" + (n ? tr("Este negocio no tiene redes guardadas. Agrégalas en Mis negocios → Editar.") : tr("Elige el negocio para ver sus redes.")) + "</small>";
+      box.querySelectorAll("[data-red]").forEach(function(b){ b.onclick = function(){ var k = b.getAttribute("data-red"), i = redesSel.indexOf(k); if (i >= 0) redesSel.splice(i, 1); else redesSel.push(k); drawRedes(); }; });
     };
-    igBtn(); $("ci-neg").onchange = igBtn;
+    var drawLinks = function(){
+      var n = bizNow(), sel = $("ci-page"), cur = sel.value || (it.link ? "url:" + it.link : it.page || "");
+      var ext = n ? [{label:tr("Su página web"), url:n.url}].concat(n.links || []).filter(function(x){ return x.url; }) : [];
+      sel.innerHTML = "<option value=''>" + esc(tr("Ninguno")) + "</option>" + (pageOpts ? "<optgroup label='" + esc(tr("Tus páginas de PageBloom")) + "'>" + pageOpts.replace(/ selected/g, "") + "</optgroup>" : "") +
+        (ext.length ? "<optgroup label='" + esc(n.name) + "'>" + ext.map(function(x){ return "<option value='url:" + esc(x.url) + "'>" + esc(x.label) + " · " + esc(negHost(x.url) || x.url) + "</option>"; }).join("") + "</optgroup>" : "");
+      sel.value = cur; if (sel.value !== cur) sel.value = "";
+    };
+    drawRedes(); drawLinks();
+    $("ci-neg").onchange = function(){ redesSel = null; drawRedes(); drawLinks(); };
     var showType = function(){
       $("modal-body").querySelectorAll("[data-ct]").forEach(function(b){ b.setAttribute("aria-pressed", String(b.getAttribute("data-ct") === it.type)); });
       $("ci-pub-row").hidden = it.type !== "landing";
       $("ci-mail").hidden = it.type !== "email";
       $("ci-dsg-f").hidden = it.type === "email" || it.type === "landing" || it.type === "task";
-      $("ci-page-l").textContent = it.type === "landing" ? "¿Qué página?" : "Página que promociona";
+      $("ci-page-l").textContent = tr(it.type === "landing" ? "¿Qué página?" : "Enlace que promociona");
+      if ($("ci-redes-f")) $("ci-redes-f").hidden = ["task", "email", "landing"].indexOf(it.type) >= 0;
       $("ci-coach").hidden = it.type === "task" || it.type === "landing";
     };
     $("modal-body").querySelectorAll("[data-ct]").forEach(function(b){ b.onclick = function(){ it.type = b.getAttribute("data-ct"); showType(); }; });
@@ -4971,7 +4989,7 @@ function openCalItem(src){
     $("ci-dsg-open").onclick = function(){ var id = $("ci-dsg").value; if (!id){ closeModal(); showTab("designs"); chooseNewDesign(); return; } closeModal(); showTab("designs"); openSaved(id); };
     var collect = function(){
       it.title = $("ci-title").value.trim(); it.date = $("ci-date").value || todayStr(0); it.time = $("ci-time").value; it.status = $("ci-st").value;
-      it.page = $("ci-page").value; it.neg = $("ci-neg").value; it.design = $("ci-dsg").value; it.script = $("ci-script").value; it.notes = "";
+      var pv = $("ci-page").value; it.page = pv.indexOf("url:") === 0 ? "" : pv; it.link = pv.indexOf("url:") === 0 ? pv.slice(4) : ""; it.neg = $("ci-neg").value; it.redes = redesSel || []; it.design = $("ci-dsg").value; it.script = $("ci-script").value; it.notes = "";
       it.publish = it.type === "landing" && $("ci-pub").checked;
       if (it.type === "email"){ it.subject = $("ci-sub").value.trim(); it.body = $("ci-body").value; it.send = $("ci-send").checked; } else it.send = false;
       if (!it.title) it.title = it.type === "email" && it.subject ? "Correo: " + it.subject : it.type === "landing" && it.page ? "Publicar " + $("ci-page").selectedOptions[0].textContent : "";
