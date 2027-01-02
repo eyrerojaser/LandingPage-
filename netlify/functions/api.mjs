@@ -472,7 +472,12 @@ async function handle(req, url, route, m) {
     if (route === "settings" && m === "PUT") {
       const b = await req.json().catch(() => ({}));
       const s = await getSettings();
-      if (typeof b.anthropicKey === "string") s.anthropicKey = b.anthropicKey.trim();
+      if (typeof b.anthropicKey === "string") {
+        // el navegador a veces rellena este campo con la contraseña guardada: solo se acepta una clave de verdad
+        const k = b.anthropicKey.trim();
+        if (k && !/^sk-ant-[A-Za-z0-9_-]{20,}$/.test(k)) return json({ error: "aikeyformat" }, 400);
+        s.anthropicKey = k;
+      }
       if (typeof b.brevoKey === "string") s.brevoKey = b.brevoKey.trim();
       if (typeof b.runwayKey === "string") s.runwayKey = b.runwayKey.trim();
       if (typeof b.salesKey === "string") {

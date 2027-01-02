@@ -4472,13 +4472,13 @@ function openConnections(intro){
     openModal("Conexiones",
       (intro ? "<p style='margin:0 0 10px'><b>" + esc(intro) + "</b></p>" : "") +
       "<div style='display:grid;gap:14px'>" +
-      "<div class='f'><label for='c-ai'>Clave de Anthropic (para la IA) " + (SET.ai ? "· <span style='color:#2E8B57'>conectada ✓</span>" : "") + "</label><input type='password' id='c-ai' autocomplete='off' placeholder='" + (SET.ai ? "Guardada. Pega otra solo si quieres cambiarla" : "sk-ant-…") + "'>" +
+      "<div class='f'><label for='c-ai'>Clave de Anthropic (para la IA) " + (SET.ai ? "· <span style='color:#2E8B57'>conectada ✓</span>" : "") + "</label><input type='password' id='c-ai' autocomplete='new-password' data-lpignore='true' placeholder='" + (SET.ai ? "Guardada. Pega otra solo si quieres cambiarla" : "sk-ant-…") + "'>" +
       "<small>En console.anthropic.com → API Keys → Create Key. Añade un poco de saldo en Billing (con 5 dólares tienes para muchísimos textos).</small></div>" +
-      "<div class='f'><label for='c-rw'>Clave de Runway (para crear clips de video con IA) " + (SET.vidai ? "· <span style='color:#2E8B57'>conectada ✓</span>" : "") + "</label><input type='password' id='c-rw' autocomplete='off' placeholder='" + (SET.vidai ? "Guardada. Pega otra solo si quieres cambiarla" : "key_…") + "'>" +
+      "<div class='f'><label for='c-rw'>Clave de Runway (para crear clips de video con IA) " + (SET.vidai ? "· <span style='color:#2E8B57'>conectada ✓</span>" : "") + "</label><input type='password' id='c-rw' autocomplete='new-password' data-lpignore='true' placeholder='" + (SET.vidai ? "Guardada. Pega otra solo si quieres cambiarla" : "key_…") + "'>" +
       "<small>Opcional. En dev.runwayml.com crea tu cuenta → API Keys → Create new key, y añade créditos en Billing (10 dólares = 1.000 créditos). Animar una foto cuesta unos 25 centavos.</small></div>" +
-      "<div class='f'><label for='c-st'>Clave de Stripe (para avisarte de cada venta) " + (SET.sales ? "· <span style='color:#2E8B57'>conectada ✓</span>" : "") + "</label><input type='password' id='c-st' autocomplete='off' placeholder='" + (SET.sales ? "Guardada. Pega otra solo si quieres cambiarla" : "rk_live_…") + "'>" +
+      "<div class='f'><label for='c-st'>Clave de Stripe (para avisarte de cada venta) " + (SET.sales ? "· <span style='color:#2E8B57'>conectada ✓</span>" : "") + "</label><input type='password' id='c-st' autocomplete='new-password' data-lpignore='true' placeholder='" + (SET.sales ? "Guardada. Pega otra solo si quieres cambiarla" : "rk_live_…") + "'>" +
       "<small><span>Opcional. En Stripe → Developers → API keys → Create restricted key. Ponle un nombre (PageBloom ventas) y en «Checkout Sessions» elige «Read». Todo lo demás en None.</span>" + (SESS ? "" : " <span>Si lo dejas vacío, uso la clave de tu Plataforma.</span>") + "</small></div>" +
-      "<div class='f'><label for='c-br'>Clave de Brevo (para enviar correos) " + (SET.mail ? "· <span style='color:#2E8B57'>conectada ✓</span>" : "") + "</label><input type='password' id='c-br' autocomplete='off' placeholder='" + (SET.mail ? "Guardada. Pega otra solo si quieres cambiarla" : "xkeysib-…") + "'>" +
+      "<div class='f'><label for='c-br'>Clave de Brevo (para enviar correos) " + (SET.mail ? "· <span style='color:#2E8B57'>conectada ✓</span>" : "") + "</label><input type='password' id='c-br' autocomplete='new-password' data-lpignore='true' placeholder='" + (SET.mail ? "Guardada. Pega otra solo si quieres cambiarla" : "xkeysib-…") + "'>" +
       "<small>En brevo.com crea tu cuenta gratis → tu nombre arriba → SMTP & API → API Keys → Generate. Gratis hasta 300 correos al día.</small></div>" +
       "<div class='f'><label for='c-se'>Tu correo (remitente y contacto)</label><input type='text' id='c-se' value='" + esc(SET.senderEmail) + "' placeholder='tucorreo@gmail.com'><small>Sale también como correo de contacto en tu Política de privacidad. Para enviar correos tiene que estar verificado en Brevo: Senders, Domains & Dedicated IPs → Senders → Add a sender.</small></div>" +
       "<div class='f'><label for='c-sn'>Tu nombre o marca (como verán tus correos)</label><input type='text' id='c-sn' value='" + esc(SET.senderName) + "' placeholder='Eyre Digital Studio'></div>" +
@@ -4501,6 +4501,7 @@ function openConnections(intro){
     $("c-save").onclick = function(){
       var b = {senderEmail:$("c-se").value.trim(), senderName:$("c-sn").value.trim(), address:$("c-ad").value.trim()};
       if ($("c-ai").value.trim()) b.anthropicKey = $("c-ai").value.trim();
+      if (b.anthropicKey && !/^sk-ant-/.test(b.anthropicKey)) { $("c-ai").value = ""; $("c-msg").textContent = tr("Eso no es una clave de Anthropic (a veces el navegador pone ahí tu contraseña). La clave empieza con sk-ant-. Cópiala de console.anthropic.com → API Keys y pégala otra vez."); return; }
       if ($("c-br").value.trim()) b.brevoKey = $("c-br").value.trim();
       if ($("c-rw") && $("c-rw").value.trim()) b.runwayKey = $("c-rw").value.trim();
       if ($("c-st") && $("c-st").value.trim()) b.salesKey = $("c-st").value.trim();
@@ -4508,7 +4509,7 @@ function openConnections(intro){
       api("PUT", "settings", b).then(loadSettings).then(function(){
         $("c-msg").textContent = "Guardado ✓ " + (SET.ai ? "IA conectada. " : "") + (SET.vidai ? "Videos con IA conectados. " : "") + (SET.mail ? "Correos conectados." : "");
         if (curTab === "mail") renderMail();
-      }, function(e){ $("c-msg").textContent = e && e.code === "stripekey" ? tr("Esa clave de Stripe no funciona. Revisa que empiece con rk_live_ o sk_live_ y que tenga «Checkout Sessions: Read».") : apiError(e); });
+      }, function(e){ $("c-msg").textContent = e && e.code === "stripekey" ? tr("Esa clave de Stripe no funciona. Revisa que empiece con rk_live_ o sk_live_ y que tenga «Checkout Sessions: Read».") : e && e.code === "aikeyformat" ? tr("Eso no es una clave de Anthropic (a veces el navegador pone ahí tu contraseña). La clave empieza con sk-ant-. Cópiala de console.anthropic.com → API Keys y pégala otra vez.") : apiError(e); });
     };
   });
 }
