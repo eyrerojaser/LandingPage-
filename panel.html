@@ -3520,7 +3520,7 @@ function hoyPost(){
   if (p.pagina){ var pg = S.pages.filter(function(x){ return x.data.fileName === p.pagina; })[0]; if (pg) link = pageUrl(pg.data); }
   var nr = rachaDays(HOY.racha);
   box.innerHTML = "<div class='hoy-pg'>" +
-    "<div class='hoy-img'>" + (p.video ? "<video src='" + esc(p.video) + "#t=0.5' controls playsinline preload='metadata'></video>" : p.img ? "<img src='" + esc(p.img) + "' alt='Imagen para tu publicación de hoy'>" : "<div class='hoy-noimg'><span aria-hidden='true'>📷</span><b>Qué mostrar</b><p class='notr'>" + esc(p.visual) + "</p>" + (SET.vidai && (h.made > Date.now() - 4 * 60000) ? "<small>La imagen se está creando…</small>" : "") + "</div>") + "</div>" +
+    "<div class='hoy-img'>" + (p.video ? "<video src='" + esc(p.video) + "#t=0.5' controls playsinline preload='metadata'></video>" : p.img ? "<img src='" + esc(p.img) + "' alt='Imagen para tu publicación de hoy'>" : "<div class='hoy-noimg'><span aria-hidden='true'>📷</span><b>Qué foto o video hacer hoy</b><p class='notr'>" + esc(p.visual) + "</p>" + (p.imgPending && (h.made > Date.now() - 4 * 60000) ? "<small>La imagen se está creando…</small>" : "") + "</div>") + "</div>" +
     "<div class='hoy-txt'><div class='hoy-chips'><span class='chip'>" + esc(TIPOS[p.tipo] || "Post") + "</span>" + (p.hora ? "<span class='chip'>Mejor hora " + esc(p.hora) + "</span>" : "") + (p.itemId ? "<span class='chip'>De tu calendario</span>" : "") + (p.neg ? "<span class='chip'><span>Para</span> <b class='notr'>" + esc(p.neg) + "</b></span>" : "") + (p.negIg ? "<a class='chip' href='" + esc(p.negIg) + "' target='_blank' rel='noopener'>Instagram ↗</a>" : "") + "</div>" +
     "<h3 class='notr'>" + esc(p.titulo) + "</h3>" +
     "<div class='hoy-copy notr' id='hoy-copy'>" + esc(p.texto) + (p.hashtags ? "<span class='hoy-tags'>" + esc(p.hashtags) + "</span>" : "") + "</div>" +
@@ -3542,7 +3542,7 @@ function hoyPost(){
   };
   if ($("hoy-ok")) $("hoy-ok").onclick = function(){ mark(true); };
   if ($("hoy-undo")) $("hoy-undo").onclick = function(){ mark(false); };
-  if (SET.vidai && !p.img && !p.video && !p.matId && h.made > Date.now() - 4 * 60000) hoyWatch();
+  if (p.imgPending && !p.img && h.made > Date.now() - 4 * 60000) hoyWatch();
 }
 function hoyLoad(){
   return Promise.all([api("GET", "hoy"), api("GET", "racha").catch(function(){ return {days:[]}; })]).then(function(r){ HOY.data = r[0].hoy; HOY.making = !!r[0].making; HOY.err = r[0].err || ""; HOY.racha = r[1].days || []; });
@@ -3553,7 +3553,7 @@ function hoyWatch(){
     if (curTab !== "home" || !$("hoy-post")) return;
     hoyLoad().then(function(){
       var p = HOY.data && HOY.data.post;
-      if (HOY.making || (SET.vidai && p && !p.img && HOY.data.made > Date.now() - 4 * 60000)){ if (!HOY.making || !$("hoy-copy")) hoyPost(); hoyWatch(); }
+      if (HOY.making || (p && p.imgPending && !p.img && HOY.data.made > Date.now() - 4 * 60000)){ if (!HOY.making || !$("hoy-copy")) hoyPost(); hoyWatch(); }
       else hoyPost();
     }, function(){ hoyWatch(); });
   }, 5000);
@@ -3661,7 +3661,7 @@ function openAvisos(){
       "<label class='ci-check'><input type='checkbox' id='av-sale'" + on("sale") + "> <span><b>Cada venta nueva</b> <span>en tu Stripe.</span>" + (d.sales ? "" : " <span>Para esto, pega tu clave de Stripe en «Cuenta → Conexiones».</span>") + "</span></label>" +
       "<label class='ci-check'><input type='checkbox' id='av-promo'" + on("promo") + "> <span><b>Tus promociones pagadas</b> cuando tu agente trae números nuevos, cuando una termina o casi gasta todo su presupuesto. Solo al teléfono.</span></label>" +
       "<label class='ci-check'><input type='checkbox' id='av-chat'" + on("chat") + "> <span><b>Cada conversación nueva en tu chatbot</b> y cuando alguien pide hablar contigo.</span></label>" +
-      (d.img ? "<label class='ci-check'><input type='checkbox' id='av-img'" + on("img") + "> <span><b>Crear la imagen de cada día con Runway.</b> Cuesta unos 8 centavos por imagen de tus créditos de Runway.</span></label>" : "") +
+      (d.img ? "<label class='ci-check'><input type='checkbox' id='av-img'" + (a.img === true ? " checked" : "") + "> <span><b>Crear la imagen de cada día con Runway.</b> Cuesta unos 8 centavos por imagen de tus créditos de Runway.</span></label>" : "") +
       "<div class='modal-row' style='justify-content:flex-start'><button class='btn primary' type='button' id='av-save'>Guardar</button></div><div class='photo-msg' id='av-msg' role='status'></div></div>");
     pushBox();
     $("av-save").onclick = function(){

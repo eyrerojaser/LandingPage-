@@ -135,15 +135,18 @@ export async function makeHoy(s, now, t, noimg) {
   const pg = pages.find((p) => p.file === out.pagina);
   const post = { titulo: clip(out.titulo, 120), tipo: ["post", "reel", "story", "pin"].includes(out.tipo) ? out.tipo : (item && ["reel", "story", "pin"].includes(item.type) ? item.type : "post"), gancho: clip(out.gancho, 200), texto: String(out.texto || "").slice(0, 3000), hashtags: clip(out.hashtags, 300), visual: clip(out.visual, 400), hora: /^\d{2}:\d{2}$/.test(out.hora || "") ? out.hora : "", pagina: pg ? pg.file : "", paginaNombre: pg ? pg.name : "", itemId: item ? item.id : "", img: "", neg: biz ? biz.name : (item && item.neg) || "", negIg: bizIg, matId: mat ? mat.id : "", video: mat && mat.kind === "video" ? mat.url : "" };
   if (mat && mat.kind !== "video") post.img = mat.url;
+  // La imagen con IA solo si tú la activas en Avisos (cuesta créditos de Runway)
+  const aiImg = !mat && !noimg && s.runwayKey && (s.avisos || {}).img === true && out.imagen;
+  if (aiImg) post.imgPending = true;
   const hoy = { date: now.date, made: Date.now(), post };
   await ps.setJSON("hoy", hoy);
   const h = (hist && hist.items) || []; h.push((post.neg ? post.neg + ": " : "") + post.titulo); await ps.setJSON("hoy-hist", { items: h.slice(-30) });
   // La imagen, con Runway (si está conectado y no lo apagaste)
-  if (!mat && !noimg && s.runwayKey && (s.avisos || {}).img !== false && out.imagen) {
+  if (aiImg) {
     try {
       const img = await runwayImage(s.runwayKey, clip(out.imagen, 900), post.tipo === "reel" || post.tipo === "story" ? "1080:1920" : post.tipo === "pin" ? "1080:1440" : "1080:1440");
-      if (img) { const cur = await ps.get("hoy", { type: "json" }); if (cur && cur.made === hoy.made) { cur.post.img = img; await ps.setJSON("hoy", cur); } }
-    } catch (_) {}
+      const cur = await ps.get("hoy", { type: "json" }); if (cur && cur.made === hoy.made) { if (img) cur.post.img = img; cur.post.imgPending = false; await ps.setJSON("hoy", cur); }
+    } catch (_) { const cur = await ps.get("hoy", { type: "json" }).catch(() => null); if (cur && cur.made === hoy.made) { cur.post.imgPending = false; await ps.setJSON("hoy", cur).catch(() => {}); } }
   }
   return hoy;
 }
