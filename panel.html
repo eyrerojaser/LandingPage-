@@ -228,6 +228,17 @@ a.btn{text-decoration:none;color:inherit}
 .neg-ag{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
 .neg-ag>div:first-child{display:grid;gap:2px}.neg-ag small{color:var(--muted)}
 .neg-agb{display:inline-flex;align-items:center;gap:2px}
+.box.tk-add{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.tk-add input[type=text]{flex:1;min-width:200px}.tk-add input{min-height:42px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font:inherit;background:var(--bg)}
+.tk-sec{display:grid;gap:2px;margin-bottom:14px}.tk-sec>b,.tk-sec summary{margin-bottom:6px}.tk-sec summary{cursor:pointer}
+.tk-sec.late{border-color:#E8B4BF}
+.tk-n{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--soft);font-size:12px;margin-left:4px}
+.tk-row{display:flex;gap:12px;align-items:flex-start;padding:10px 4px;border-top:1px solid var(--line)}
+.tk-row input{width:20px;height:20px;margin-top:2px;accent-color:var(--accent);flex:none;cursor:pointer}
+.tk-t{flex:1;min-width:0;text-align:left;border:0;background:none;padding:0;font:inherit;font-size:15px;color:var(--fg);cursor:pointer;display:grid;gap:2px}
+.tk-t small{color:var(--muted);font-size:13px}
+.tk-row.done .tk-t span{text-decoration:line-through;color:var(--muted)}
+.tk-d{color:var(--muted);font-size:13px;white-space:nowrap;margin-top:2px}.tk-d.late{color:#B4233F;font-weight:600}
 .pr-setup{display:grid;gap:10px}.pr-setup ol{margin:0;padding-left:20px;line-height:1.6}
 .pr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
 .pr-card{display:grid;gap:10px;align-content:start}
@@ -3060,7 +3071,7 @@ function aiErr(e){
 
 /* ---------- menú por categorías ---------- */
 var NAV = [
-  ["Inicio", [["home","Hoy"],["negocios","Mis negocios"],["material","Mi material"],["crear","Crear contenido"],["asesor","Business Growth AI"]]],
+  ["Inicio", [["home","Hoy"],["tareas","Mis tareas"],["negocios","Mis negocios"],["material","Mi material"],["crear","Crear contenido"],["asesor","Business Growth AI"]]],
   ["Atraer gente", [["videos","Videos"],["designs","Diseños"],["plan","Calendario"],["promos","Promociones"]]],
   ["Conseguir suscriptoras", [["pages","Mis páginas"],["popups","Popups"],["docs","Documentos"]]],
   ["Ganar su confianza", [["mail","Correos"],["chatbot","Chatbot"]]],
@@ -3069,6 +3080,7 @@ var NAV = [
 ];
 NAV.push(SESS ? ["Mi cuenta", [["miplan","Mi plan"]]] : ["Plataforma", [["plataforma","Mis clientas"]]]);
 var ICONS_NAV = {
+  tareas:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
   promos:'<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a3 3 0 0 1 0 6M18 6a7 7 0 0 1 0 12"/>',
   material:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/><path d="M16 3v4M14 5h4"/>',
   negocios:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
@@ -3110,7 +3122,7 @@ NAV.forEach(function(g){ g[1].forEach(function(it){ TABS.push(it); }); });
   var pages = document.createElement("div"); pages.id = "view-pages"; pages.style.cssText = "display:grid;gap:22px";
   pages.appendChild(inner.querySelector(".home-head")); pages.appendChild($("grid"));
   main.appendChild(pages);
-  ["home","negocios","material","promos","crear","asesor","designs","docs","stats","plan","coach","popups","videos","chatbot","mail","subs","ai","miplan","plataforma"].forEach(function(k){ var v = document.createElement("div"); v.id = "view-" + k; v.hidden = true; v.style.cssText = "display:grid;gap:18px"; main.appendChild(v); });
+  ["home","tareas","negocios","material","promos","crear","asesor","designs","docs","stats","plan","coach","popups","videos","chatbot","mail","subs","ai","miplan","plataforma"].forEach(function(k){ var v = document.createElement("div"); v.id = "view-" + k; v.hidden = true; v.style.cssText = "display:grid;gap:18px"; main.appendChild(v); });
   inner.appendChild(nav); inner.appendChild(main);
   inner.classList.add("with-nav");
   var lb = $("leads-btn"); if (lb) lb.hidden = true;
@@ -3130,6 +3142,7 @@ function showTab(k){
   if (k === "crear") renderCrear();
   if (k === "negocios") renderNegocios();
   if (k === "material") renderMaterial();
+  if (k === "tareas") renderTareas();
   if (k === "promos"){ PROMOS = null; renderPromos(); }
   if (k === "coach") renderCoach();
   if (k === "asesor") renderAsesor();
@@ -3194,6 +3207,33 @@ function embudo(st, subs){
     box.innerHTML = h;
     if ($("emb-go")) $("emb-go").onclick = function(){ if (w.go === "hoy"){ var p = $("hoy-post"); if (p) p.scrollIntoView({behavior:"smooth", block:"start"}); } else showTab(w.go); };
   });
+}
+/* ===== MIS TAREAS: tus pendientes, aparte de las publicaciones ===== */
+function taskTitle(t){ return String(t || "").replace(/^\s*TAREA\s+YEYI\s*[:\-–—]?\s*/i, "") || t; }
+function renderTareas(){
+  var v = $("view-tareas"); if (!v) return;
+  if (!PLAN){ v.innerHTML = "<p>Cargando…</p>"; loadPlan().then(renderTareas, function(e){ v.innerHTML = "<p>" + esc(apiError(e)) + "</p>"; }); return; }
+  var today = todayStr(0), T = PLAN.filter(function(x){ return x.type === "task"; });
+  var late = T.filter(function(x){ return !x.done && x.date < today; }).sort(function(a, b){ return a.date.localeCompare(b.date); });
+  var now = T.filter(function(x){ return !x.done && x.date === today; });
+  var next = T.filter(function(x){ return !x.done && x.date > today; }).sort(function(a, b){ return (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")); });
+  var done = T.filter(function(x){ return x.done && x.date >= addDays(today, -30); }).sort(function(a, b){ return b.date.localeCompare(a.date); });
+  var row = function(it, showDate){ return "<div class='tk-row" + (it.done ? " done" : "") + "'><input type='checkbox' data-tkdone='" + esc(it.id) + "'" + (it.done ? " checked" : "") + " aria-label='" + esc(tr("Hecha")) + "'><button type='button' class='tk-t' data-tked='" + esc(it.id) + "'><span class='notr'>" + esc(taskTitle(it.title)) + "</span>" + (it.script ? "<small class='notr'>" + esc(String(it.script).slice(0, 120)) + "</small>" : "") + "</button>" + (showDate ? "<small class='tk-d" + (it.date < today && !it.done ? " late" : "") + "'>" + esc(fmtDay(it.date)) + "</small>" : (it.time ? "<small class='tk-d'>" + esc(it.time) + "</small>" : "")) + "</div>"; };
+  var sec = function(t, list, showDate, cls){ return list.length ? "<section class='box tk-sec " + (cls || "") + "'><b>" + t + " <span class='tk-n'>" + list.length + "</span></b>" + list.map(function(it){ return row(it, showDate); }).join("") + "</section>" : ""; };
+  var h = "<div class='home-head'><div><h2>Mis tareas</h2><p>Tus pendientes, aparte de las publicaciones. Tus agentes también te las pueden poner aquí.</p></div></div>" +
+    "<form class='box tk-add' id='tk-form'><input type='text' id='tk-new' placeholder='" + esc(tr("Nueva tarea… ej.: llamar a la imprenta")) + "' aria-label='" + esc(tr("Nueva tarea")) + "' maxlength='200'><input type='date' id='tk-date' value='" + today + "' aria-label='" + esc(tr("Fecha")) + "'><button class='btn primary' type='submit'>Agregar</button></form>" +
+    sec("⚠️ Atrasadas", late, true, "late") + sec("☀️ Hoy", now, false) + sec("📅 Próximas", next, true) +
+    (!late.length && !now.length && !next.length ? "<div class='box'><p class='hoy-empty'>No tienes tareas pendientes. 🎉</p></div>" : "") +
+    (done.length ? "<details class='box tk-sec'><summary><b>✓ Hechas</b> <span class='tk-n'>" + done.length + "</span></summary>" + done.map(function(it){ return row(it, true); }).join("") + "</details>" : "");
+  v.innerHTML = h;
+  $("tk-form").onsubmit = function(e){
+    e.preventDefault();
+    var t = $("tk-new").value.trim(); if (!t) return;
+    PLAN.push(fixItem({id:"tk" + Date.now().toString(36), date:$("tk-date").value || today, time:"", type:"task", title:t, script:"", status:"idea"}));
+    savePlan(); renderTareas(); setTimeout(function(){ if ($("tk-new")) $("tk-new").focus(); }, 50);
+  };
+  v.querySelectorAll("[data-tkdone]").forEach(function(c){ c.onchange = function(){ var id = c.getAttribute("data-tkdone"); PLAN.forEach(function(it){ if (it.id === id){ it.status = c.checked ? "hecho" : "idea"; fixItem(it); } }); savePlan(); if (c.checked) status("¡Hecho! ✓"); setTimeout(renderTareas, 350); }; });
+  v.querySelectorAll("[data-tked]").forEach(function(b){ b.onclick = function(){ var it = PLAN.filter(function(x){ return x.id === b.getAttribute("data-tked"); })[0]; if (it) openCalItem(it); }; });
 }
 /* ===== PROMOCIONES: tus anuncios pagados, por negocio (los trae tu agente) ===== */
 var PROMOS = null, PROMF = "";
@@ -4736,7 +4776,7 @@ function weekStart(s){ var d = dOf(s), w = (d.getDay() + 6) % 7; d.setDate(d.get
 function fmtDay(s){ try{ return dOf(s).toLocaleDateString("es", {weekday:"short", day:"numeric", month:"short"}); }catch(_){ return s; } }
 function cap1(t){ t = String(t); return t.charAt(0).toUpperCase() + t.slice(1); }
 function fmtLong(s){ try{ return cap1(dOf(s).toLocaleDateString("es", {weekday:"long", day:"numeric", month:"long"})); }catch(_){ return s; } }
-function itemsOn(day){ return PLAN.filter(function(x){ return x.date === day; }).sort(function(a, b){ return (a.time || "99").localeCompare(b.time || "99"); }); }
+function itemsOn(day){ return PLAN.filter(function(x){ return x.date === day && (CAL.tasks || x.type !== "task"); }).sort(function(a, b){ return (a.time || "99").localeCompare(b.time || "99"); }); }
 function loadPlan(){ return PLAN ? Promise.resolve(PLAN) : api("GET", "plan").then(function(d){ PLAN = (d.items || []).map(fixItem); return PLAN; }); }
 var OUTBOX = null;
 function loadOutbox(){ return api("GET", "outbox").then(function(d){ OUTBOX = d.items || []; return OUTBOX; }, function(){ OUTBOX = OUTBOX || []; return OUTBOX; }); }
@@ -4773,7 +4813,7 @@ function renderPlan(){
     label = cap1(dOf(CAL.ym + "-01").toLocaleDateString("es", {month:"long", year:"numeric"}));
   } else label = "Lo que viene";
   html += "<div class='cal-bar'>" + (CAL.view === "list" ? "" : "<button class='btn sm' type='button' id='cal-prev' aria-label='Anterior'>‹</button><b class='cal-lbl'>" + esc(label) + "</b><button class='btn sm' type='button' id='cal-next' aria-label='Siguiente'>›</button><button class='btn sm' type='button' id='cal-today'>Hoy</button>") +
-    "<div class='cal-seg' role='group' aria-label='Vista'>" + [["month","Mes"],["week","Semana"],["list","Lista"]].map(function(x){ return "<button type='button' data-cv='" + x[0] + "' aria-pressed='" + (CAL.view === x[0]) + "'>" + x[1] + "</button>"; }).join("") + "</div></div>";
+    "<button type='button' class='btn sm' id='cal-tasks' aria-pressed='" + !!CAL.tasks + "'>" + (CAL.tasks ? "Ocultar tareas" : "Ver también tareas") + "</button><div class='cal-seg' role='group' aria-label='Vista'>" + [["month","Mes"],["week","Semana"],["list","Lista"]].map(function(x){ return "<button type='button' data-cv='" + x[0] + "' aria-pressed='" + (CAL.view === x[0]) + "'>" + x[1] + "</button>"; }).join("") + "</div></div>";
   var chip = function(it, full){
     var t = ctype(it.type);
     return "<button type='button' class='cal-it" + (it.done ? " done" : "") + (full ? " full" : "") + "' draggable='true' data-it='" + esc(it.id) + "' style='--c:" + t[3] + "'>" +
@@ -4803,8 +4843,8 @@ function renderPlan(){
     }
     html += "<div class='wk-grid'>" + cols + "</div>";
   } else {
-    var up = PLAN.filter(function(x){ return !x.done || x.date >= today; }).sort(function(a, b){ return (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")); });
-    var past = PLAN.filter(function(x){ return x.done && x.date < today; });
+    var up = PLAN.filter(function(x){ return (CAL.tasks || x.type !== "task") && (!x.done || x.date >= today); }).sort(function(a, b){ return (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")); });
+    var past = PLAN.filter(function(x){ return (CAL.tasks || x.type !== "task") && x.done && x.date < today; });
     var byDay = {}, order = [];
     up.forEach(function(it){ if (!byDay[it.date]){ byDay[it.date] = []; order.push(it.date); } byDay[it.date].push(it); });
     html += "<div class='box'>" + (order.length ? order.map(function(d){ return "<div class='ls-day'><span style='text-transform:none' class='pdate" + (d < today ? " late" : "") + "'>" + esc(fmtLong(d)) + (d < today ? " · atrasado" : "") + "</span><div class='cal-list'>" + byDay[d].map(function(it){ return chip(it, true); }).join("") + "</div></div>"; }).join("") :
@@ -4814,6 +4854,7 @@ function renderPlan(){
   html += "<div class='cal-legend'>" + CTYPES.map(function(t){ return "<span><i style='background:" + t[3] + "'></i>" + esc(t[1]) + "</span>"; }).join("") + "</div>";
   v.innerHTML = html;
   $("cal-add").onclick = function(){ openCalItem({date:CAL.sel >= today ? CAL.sel : today}); };
+  $("cal-tasks").onclick = function(){ CAL.tasks = !CAL.tasks; renderPlan(); };
   $("pl-ai").onclick = planAI;
   v.querySelectorAll("[data-cv]").forEach(function(b){ b.onclick = function(){ CAL.view = b.getAttribute("data-cv"); store("lp-calview", CAL.view); renderPlan(); }; });
   if ($("cal-prev")){
@@ -4936,7 +4977,7 @@ function openCalItem(src){
         if (!it.id) it.id = newId();
         var found = false; PLAN = PLAN.map(function(x){ if (x.id === it.id){ found = true; return it; } return x; }); if (!found) PLAN.push(it);
         CAL.sel = it.date; CAL.ym = it.date.slice(0, 7);
-        savePlan(); if (it.mailId) loadOutbox(); if (!quiet){ closeModal(); renderPlan(); }
+        savePlan(); if (it.mailId) loadOutbox(); if (!quiet){ closeModal(); if (curTab === "tareas") renderTareas(); else renderPlan(); }
       }, function(e){ msg.textContent = apiError(e); throw e; });
     };
     $("ci-save").onclick = function(){ collect(); if (!it.title){ $("ci-title").focus(); return; } commit().catch(function(){}); };
@@ -4945,7 +4986,7 @@ function openCalItem(src){
       var b = $("ci-del"); if (b.dataset.sure !== "1"){ b.dataset.sure = "1"; b.textContent = "¿Seguro?"; return; }
       if (it.mailId) api("DELETE", "outbox/" + it.mailId).catch(function(){});
       if (it.type === "landing" && it.publish) S.pages.forEach(function(p){ if (p.data.fileName === it.page && p.data.publishAt){ delete p.data.publishAt; p.updatedAt = Date.now(); S.dirty = true; S.savedAt = Date.now(); persist(); syncNow(); autoPublish(); } });
-      PLAN = PLAN.filter(function(x){ return x.id !== it.id; }); savePlan(); closeModal(); renderPlan();
+      PLAN = PLAN.filter(function(x){ return x.id !== it.id; }); savePlan(); closeModal(); if (curTab === "tareas") renderTareas(); else renderPlan();
     };
   });
 }
