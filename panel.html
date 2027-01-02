@@ -525,6 +525,8 @@ table.num small{color:var(--muted)}
 /* asistente */
 .co-form{gap:16px}
 .co-kit{gap:14px}
+.ci-media{display:flex;gap:8px;flex-wrap:wrap}.ci-mth{position:relative;width:72px;height:90px;border-radius:10px;overflow:hidden;background:#0D0B0C;display:block}
+.ci-mth img,.ci-mth video{width:100%;height:100%;object-fit:cover}.ci-mth span{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:20px;text-shadow:0 1px 4px rgba(0,0,0,.6)}
 .co-more{border:1px solid var(--line);border-radius:12px;padding:10px 14px}.co-more summary{cursor:pointer;font-weight:600}.co-more summary small{font-weight:400;color:var(--muted)}.co-more .ci-row{margin-top:10px}
 .co-hook1{font-size:17px;font-weight:600;padding:12px 14px}
 .co-lines{margin:0;padding-left:22px;display:grid;gap:8px}.co-lines li p{margin:0;font-size:17px;line-height:1.5}.co-lines li small{color:var(--muted)}
@@ -4811,7 +4813,11 @@ function calDesigns(){ return (typeof EDLIST !== "undefined" && EDLIST) ? Promis
 function openCalItem(src){
   var isNew = !src.id, it = JSON.parse(JSON.stringify(src));
   it.type = it.type || "reel"; it.status = it.status || "idea"; it.date = it.date || todayStr(0);
-  Promise.all([calDesigns(), loadOutbox()]).then(function(r){ var designs = r[0];
+  Promise.all([calDesigns(), loadOutbox(), NEG ? Promise.resolve({items:NEG}) : api("GET", "negocios").catch(function(){ return {items:[]}; }), MAT ? Promise.resolve({items:MAT}) : api("GET", "material").catch(function(){ return {items:[]}; })]).then(function(r){ var designs = r[0];
+    NEG = r[2].items || []; MAT = r[3].items || [];
+    var bizs = NEG.filter(function(n){ return n.kind !== "agente"; });
+    var negOpts = bizs.map(function(n){ return "<option value='" + esc(n.name) + "'" + (n.name === it.neg ? " selected" : "") + ">" + esc(n.name) + "</option>"; }).join("") + (it.neg && !bizs.some(function(n){ return n.name === it.neg; }) ? "<option selected>" + esc(it.neg) + "</option>" : "");
+    var media = (it.media || []).map(function(id){ return MAT.filter(function(x){ return x.id === id; })[0]; }).filter(Boolean);
     var pageOpts = S.pages.map(function(p){ return "<option value='" + esc(p.data.fileName) + "'" + (p.data.fileName === it.page ? " selected" : "") + ">" + esc(p.data.name || p.data.fileName) + "</option>"; }).join("");
     var dOpts = designs.map(function(d){ return "<option value='" + esc(d.id) + "'" + (d.id === it.design ? " selected" : "") + ">" + esc(d.name || "Diseño") + "</option>"; }).join("");
     openModal(isNew ? "Añadir al calendario" : "Editar", "<div class='ci-form'>" +
@@ -4820,6 +4826,8 @@ function openCalItem(src){
       "<div class='ci-row'><div class='f'><label for='ci-date'>Día</label><input type='date' id='ci-date' value='" + esc(it.date) + "'></div>" +
       "<div class='f'><label for='ci-time'>Hora</label><input type='time' id='ci-time' value='" + esc(it.time || "") + "'></div>" +
       "<div class='f'><label for='ci-st'>Estado</label><select id='ci-st'>" + CSTATUS.map(function(s){ return "<option value='" + s[0] + "'" + (s[0] === it.status ? " selected" : "") + ">" + s[1] + "</option>"; }).join("") + "</select></div></div>" +
+      "<div class='ci-row'><div class='f'><label for='ci-neg'>Negocio y cuenta</label><div style='display:flex;gap:6px;align-items:center'><select id='ci-neg' style='flex:1;min-width:0'><option value=''>Sin negocio</option>" + negOpts + "</select><span id='ci-ig'></span></div></div></div>" +
+      (media.length ? "<div class='f'><label>Material de esta publicación</label><div class='ci-media'>" + media.map(function(x){ return "<a href='" + esc(x.url) + "' target='_blank' rel='noopener' class='ci-mth'>" + (x.kind === "video" ? "<video src='" + esc(x.url) + "#t=0.5' preload='metadata' muted playsinline></video><span>▶</span>" : "<img src='" + esc(x.url) + "' alt=''>") + "</a>"; }).join("") + "</div></div>" : "") +
       "<div class='ci-row'><div class='f'><label for='ci-page' id='ci-page-l'>Página que promociona</label><select id='ci-page'><option value=''>Ninguna</option>" + pageOpts + "</select></div>" +
       "<div class='f' id='ci-dsg-f'><label for='ci-dsg'>Diseño</label><div style='display:flex;gap:6px'><select id='ci-dsg' style='flex:1;min-width:0'><option value=''>Ninguno</option>" + dOpts + "</select><button class='btn sm' type='button' id='ci-dsg-open'>Abrir</button></div></div></div>" +
       "<label class='ci-check' id='ci-pub-row'><input type='checkbox' id='ci-pub'" + (it.publish ? " checked" : "") + "> <span><b>Que la página salga sola ese día y a esa hora.</b> Hasta entonces, quien abra el enlace ve «Muy pronto» y no aparece en tu menú.</span></label>" +
@@ -4831,6 +4839,12 @@ function openCalItem(src){
       "<div class='modal-row' style='justify-content:space-between;flex-wrap:wrap;gap:8px'><div style='display:flex;gap:8px;flex-wrap:wrap'><button class='btn primary' type='button' id='ci-save'>Guardar</button><button class='btn' type='button' id='ci-coach'>✨ Prepararlo con el Asistente</button></div>" +
       "<div style='display:flex;gap:8px;flex-wrap:wrap'>" + (isNew ? "" : "<button class='btn sm' type='button' id='ci-dup'>Duplicar</button><button class='btn sm danger' type='button' id='ci-del'>Borrar</button>") + "</div></div>" +
       "<div class='photo-msg' id='ci-msg' role='status'></div></div>", true);
+    var igBtn = function(){
+      var n = bizs.filter(function(x){ return x.name === $("ci-neg").value; })[0];
+      var links = n ? (n.links || []).filter(function(l){ return /instagram|facebook|tiktok|youtube|pinterest/i.test(l.label + " " + l.url); }) : [];
+      $("ci-ig").innerHTML = links.map(function(l){ return "<a class='btn sm' href='" + esc(l.url) + "' target='_blank' rel='noopener'><span class='notr'>" + esc(l.label) + "</span> ↗</a>"; }).join(" ");
+    };
+    igBtn(); $("ci-neg").onchange = igBtn;
     var showType = function(){
       $("modal-body").querySelectorAll("[data-ct]").forEach(function(b){ b.setAttribute("aria-pressed", String(b.getAttribute("data-ct") === it.type)); });
       $("ci-pub-row").hidden = it.type !== "landing";
@@ -4844,7 +4858,7 @@ function openCalItem(src){
     $("ci-dsg-open").onclick = function(){ var id = $("ci-dsg").value; if (!id){ closeModal(); showTab("designs"); chooseNewDesign(); return; } closeModal(); showTab("designs"); openSaved(id); };
     var collect = function(){
       it.title = $("ci-title").value.trim(); it.date = $("ci-date").value || todayStr(0); it.time = $("ci-time").value; it.status = $("ci-st").value;
-      it.page = $("ci-page").value; it.design = $("ci-dsg").value; it.script = $("ci-script").value; it.notes = "";
+      it.page = $("ci-page").value; it.neg = $("ci-neg").value; it.design = $("ci-dsg").value; it.script = $("ci-script").value; it.notes = "";
       it.publish = it.type === "landing" && $("ci-pub").checked;
       if (it.type === "email"){ it.subject = $("ci-sub").value.trim(); it.body = $("ci-body").value; it.send = $("ci-send").checked; } else it.send = false;
       if (!it.title) it.title = it.type === "email" && it.subject ? "Correo: " + it.subject : it.type === "landing" && it.page ? "Publicar " + $("ci-page").selectedOptions[0].textContent : "";
