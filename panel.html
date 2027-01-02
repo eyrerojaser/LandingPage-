@@ -217,6 +217,8 @@ a.btn{text-decoration:none;color:inherit}
 .mat-it{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--panel,#fff);display:grid}
 .mat-th{position:relative;aspect-ratio:4/5;background:var(--soft)}
 .mat-th img,.mat-th video{width:100%;height:100%;object-fit:cover;display:block}
+.mat-th video{object-fit:contain;background:#0D0B0C}
+.mat-fmt{position:absolute;top:8px;right:8px;font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.9);color:#0D0B0C}
 .mat-st{position:absolute;top:8px;left:8px;font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--accent);color:#fff}
 .mat-st.usado{background:rgba(13,11,12,.6)}
 .mat-info{display:grid;gap:8px;padding:10px}.mat-info small{color:var(--muted)}
@@ -3292,7 +3294,7 @@ function renderMaterial(msg){
     "<button class='btn primary' type='button' id='mat-pick'>Elegir archivos</button></div><div class='photo-msg' id='mat-msg' role='status'>" + esc(msg || "") + "</div></section>" +
     "<div class='mat-f' role='group' aria-label='" + esc(tr("Filtrar por negocio")) + "'><button type='button' class='chip" + (!MATF ? " on" : "") + "' data-matf=''>Todo</button>" + bizList().map(function(n){ return "<button type='button' class='chip notr" + (MATF === n.id ? " on" : "") + "' data-matf='" + esc(n.id) + "'>" + esc(n.name) + "</button>"; }).join("") + "</div>";
   h += list.length ? "<div class='mat-grid'>" + list.map(function(x){
-    return "<article class='mat-it'><div class='mat-th'>" + (x.kind === "video" ? "<video src='" + esc(x.url) + "#t=0.5' preload='metadata' muted playsinline controls></video>" : "<img src='" + esc(x.url) + "' alt='" + esc(x.name || "") + "' loading='lazy'>") +
+    return "<article class='mat-it'><div class='mat-th'>" + (x.kind === "video" ? "<video src='" + esc(x.url) + "#t=0.5' preload='metadata' muted playsinline controls data-matv='" + x.id + "'></video><span class='mat-fmt' data-matfmt='" + x.id + "'>" + (x.fmt === "vertical" ? tr("Vertical 9:16") : x.fmt === "horizontal" ? tr("Horizontal 16:9") : x.fmt === "cuadrado" ? tr("Cuadrado") : "") + "</span>" : "<img src='" + esc(x.url) + "' alt='" + esc(x.name || "") + "' loading='lazy'>") +
       "<span class='mat-st " + x.status + "'>" + (x.status === "usado" ? "Usado" : "Nuevo") + "</span></div>" +
       "<div class='mat-info'>" + (x.neg || x.from || x.subs ? "<small><span class='notr'>" + esc([negName(x.neg), x.from].filter(Boolean).join(" · ")) + "</span>" + (x.subs ? " · <span>📝 con subtítulos</span>" : "") + "</small>" : "") +
       "<input type='text' data-matnote='" + x.id + "' value='" + esc(x.note || "") + "' placeholder='" + esc(tr("¿Para qué es? Ej.: nuevo diseño")) + "' aria-label='" + esc(tr("Nota")) + "'>" +
@@ -3300,6 +3302,13 @@ function renderMaterial(msg){
   }).join("") + "</div>" : "<div class='box'><p class='hoy-empty'>" + (MAT.length ? "No hay material de este negocio todavía." : "Todavía no subes nada. Sube tus fotos y videos y aquí quedan, ordenados por negocio.") + "</p></div>";
   v.innerHTML = h;
   $("mat-ag").onclick = openAgentes;
+  // Si no sabemos el formato, lo vemos en el video y lo guardamos (para ti y para tus agentes)
+  v.querySelectorAll("[data-matv]").forEach(function(vd){ vd.addEventListener("loadedmetadata", function(){
+    var id = vd.getAttribute("data-matv"), it = MAT.filter(function(x){ return x.id === id; })[0]; if (!it || !vd.videoWidth) return;
+    var r = vd.videoWidth / vd.videoHeight, f = r > 1.15 ? "horizontal" : r < 0.87 ? "vertical" : "cuadrado";
+    var b = v.querySelector("[data-matfmt='" + id + "']"); if (b) b.textContent = tr(f === "vertical" ? "Vertical 9:16" : f === "horizontal" ? "Horizontal 16:9" : "Cuadrado");
+    if (it.fmt !== f){ it.fmt = f; api("PUT", "material/" + id, {fmt:f}).catch(function(){}); }
+  }); });
   $("mat-pick").onclick = function(){ var fi = document.createElement("input"); fi.type = "file"; fi.multiple = true; fi.accept = "image/*,video/mp4,video/quicktime,.mp4,.mov"; fi.onchange = function(){ matUpload([].slice.call(fi.files)); }; fi.click(); };
   var dz = $("mat-drop");
   dz.ondragover = function(e){ e.preventDefault(); dz.classList.add("over"); };

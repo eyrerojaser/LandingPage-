@@ -217,7 +217,7 @@ async function extRoute(req, url, route, m) {
       const path = "/video/" + vid + (webm ? ".webm" : type === "video/quicktime" ? ".mov" : ".mp4");
       const negs = (((await ps.get("negocios", { type: "json" })) || {}).items || []);
       const d = (await ps.get("material", { type: "json" })) || { items: [] };
-      const it = { id: "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), url: path, kind: "video", neg: negs.some((n) => n.id === b.neg) ? b.neg : "", name: clip(b.name, 120), note: clip(b.note, 500), subs: String(b.subs || "").slice(0, 20000), from: clip(b.from, 40) || "EDigital Videos", status: "nuevo", at: Date.now() };
+      const it = { id: "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), url: path, kind: "video", neg: negs.some((n) => n.id === b.neg) ? b.neg : "", name: clip(b.name, 120), note: clip(b.note, 500), subs: String(b.subs || "").slice(0, 20000), fmt: ["vertical", "horizontal", "cuadrado"].includes(b.fmt) ? b.fmt : "", from: clip(b.from, 40) || "EDigital Videos", status: "nuevo", at: Date.now() };
       d.items = [it].concat(d.items || []).slice(0, 1000);
       await ps.setJSON("material", d);
       return out({ ok: true, id: it.id, url: path, size });
@@ -661,6 +661,7 @@ async function handle(req, url, route, m) {
         if (typeof b.note === "string") it.note = clip(b.note, 500);
         if (typeof b.neg === "string") it.neg = clip(b.neg, 40);
         if (b.status === "nuevo" || b.status === "usado") it.status = b.status;
+        if (["vertical", "horizontal", "cuadrado"].includes(b.fmt)) it.fmt = b.fmt;
       }
       await ps.setJSON("material", d);
       return json({ ok: true });
