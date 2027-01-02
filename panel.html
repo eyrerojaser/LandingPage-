@@ -4965,15 +4965,22 @@ function openCalItem(src){
       if (redesSel === null) redesSel = l.filter(function(x){ return /instagram/i.test(x.label + " " + x.url); }).map(function(x){ return x.label; }).slice(0, 1);
       box.innerHTML = l.length ? l.map(function(x){ var on = redesSel.indexOf(x.label) >= 0; return "<span class='ci-red'><button type='button' class='chip" + (on ? " on" : "") + "' aria-pressed='" + on + "' data-red='" + esc(x.label) + "'>" + (on ? "✓ " : "") + "<span class='notr'>" + esc(x.label) + "</span></button><a href='" + esc(x.url) + "' target='_blank' rel='noopener' aria-label='" + esc(tr("Abrir")) + " " + esc(x.label) + "'>↗</a></span>"; }).join("") :
         "<small style='color:var(--muted)'>" + (n ? tr("Este negocio no tiene redes guardadas. Agrégalas en Mis negocios → Editar.") : tr("Elige el negocio para ver sus redes.")) + "</small>";
-      box.querySelectorAll("[data-red]").forEach(function(b){ b.onclick = function(){ var k = b.getAttribute("data-red"), i = redesSel.indexOf(k); if (i >= 0) redesSel.splice(i, 1); else redesSel.push(k); drawRedes(); }; });
+      box.querySelectorAll("[data-red]").forEach(function(b){ b.onclick = function(){ var k = b.getAttribute("data-red"), i = redesSel.indexOf(k); if (i >= 0) redesSel.splice(i, 1); else redesSel.push(k); drawRedes(); if (!linkManual) drawLinks(); }; });
     };
+    var prettyUrl = function(u){ return String(u || "").replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/[?#].*$/, "").replace(/\/$/, ""); };
+    var linkManual = !!(it.link || it.page);
     var drawLinks = function(){
-      var n = bizNow(), sel = $("ci-page"), cur = sel.value || (it.link ? "url:" + it.link : it.page || "");
-      var ext = n ? [{label:tr("Su página web"), url:n.url}].concat(n.links || []).filter(function(x){ return x.url; }) : [];
-      sel.innerHTML = "<option value=''>" + esc(tr("Ninguno")) + "</option>" + (pageOpts ? "<optgroup label='" + esc(tr("Tus páginas de PageBloom")) + "'>" + pageOpts.replace(/ selected/g, "") + "</optgroup>" : "") +
-        (ext.length ? "<optgroup label='" + esc(n.name) + "'>" + ext.map(function(x){ return "<option value='url:" + esc(x.url) + "'>" + esc(x.label) + " · " + esc(negHost(x.url) || x.url) + "</option>"; }).join("") + "</optgroup>" : "");
+      var n = bizNow(), sel = $("ci-page"), cur = sel.value || (it.link ? "url:" + it.link : it.page || ""), seen = {};
+      var ext = n ? [{label:tr("Su página web"), url:n.url}].concat(n.links || []).filter(function(x){ if (!x.url || seen[x.url]) return false; seen[x.url] = 1; return true; }) : [];
+      // Si no elegiste enlace, va el de la red marcada (por ejemplo tu Instagram)
+      if (!linkManual && n){ var red = socials(n).filter(function(x){ return (redesSel || []).indexOf(x.label) >= 0; })[0]; cur = red ? "url:" + red.url : ""; }
+      var pgs = S.pages.map(function(p){ return "<option value='" + esc(p.data.fileName) + "'>" + esc(p.data.name || p.data.fileName) + ": " + esc(prettyUrl(pageUrl(p.data))) + "</option>"; }).join("");
+      sel.innerHTML = "<option value=''>" + esc(tr("Ninguno")) + "</option>" +
+        (ext.length ? "<optgroup label='" + esc(n.name) + "'>" + ext.map(function(x){ return "<option value='url:" + esc(x.url) + "'>" + esc(x.label) + ": " + esc(prettyUrl(x.url)) + "</option>"; }).join("") + "</optgroup>" : "") +
+        (pgs ? "<optgroup label='" + esc(tr("Tus páginas de PageBloom")) + "'>" + pgs + "</optgroup>" : "");
       sel.value = cur; if (sel.value !== cur) sel.value = "";
     };
+    $("ci-page").addEventListener("change", function(){ linkManual = true; });
     drawRedes(); drawLinks();
     $("ci-neg").onchange = function(){ redesSel = null; drawRedes(); drawLinks(); };
     var showType = function(){
