@@ -3057,7 +3057,7 @@ var NAV = [
   ["Conseguir suscriptoras", [["pages","Mis páginas"],["popups","Popups"],["docs","Documentos"]]],
   ["Ganar su confianza", [["mail","Correos"],["chatbot","Chatbot"]]],
   ["Vender", [["subs","Contactos"],["stats","Números"]]],
-  ["Más herramientas", [["coach","Asistente IA"],["ai","Estrategia IA"]]]
+  ["Más herramientas", [["coach","Asistente IA"]]]
 ];
 NAV.push(SESS ? ["Mi cuenta", [["miplan","Mi plan"]]] : ["Plataforma", [["plataforma","Mis clientas"]]]);
 var ICONS_NAV = {
@@ -3459,7 +3459,7 @@ function hoyTasks(){
   if (S.dirty) tips.push(["Tienes cambios sin publicar", "publish"]);
   if (!SET.mail) tips.push(["Conecta Brevo para enviar correos", "conn"]);
   else if (!(SET.welcome && SET.welcome.on)) tips.push(["Activa tu correo de bienvenida", "mail"]);
-  if (SET.ai && (!SET.profile || !SET.profile.offer)) tips.push(["Completa el perfil de tu negocio", "ai"]);
+  if (SET.ai && (!SET.profile || !SET.profile.offer)) tips.push(["Completa el perfil de tu negocio", "asesor"]);
   if (PLAN.filter(function(x){ return x.date > today && x.date <= addDays(today, 7); }).length < 3) tips.push(["Llena tu calendario de esta semana", "plan"]);
   tips.push(["Prepara el guion de un video", "coach"], ["Escribe un correo a tus suscriptoras", "mail"]);
   tips = tips.slice(0, Math.max(0, 3 - items.length));
@@ -4562,7 +4562,7 @@ function aiSection(){
   setTimeout(function(){
     $("ai-brief").value = cur.data.aiBrief || "";
     $("ai-brief").oninput = function(){ cur.data.aiBrief = $("ai-brief").value; changed(); };
-    $("ai-write").onclick = aiWrite; $("ai-tr").onclick = aiTranslate; $("ai-social").onclick = function(){ window._kitPage = cur.id; aiTool = "kit"; showHome(); showTab("ai"); };
+    $("ai-write").onclick = aiWrite; $("ai-tr").onclick = aiTranslate; $("ai-social").onclick = function(){ window._kitPage = cur.id; aiTool = "kit"; ADVTAB = "herr"; showHome(); showTab("asesor"); };
   }, 0);
   return s;
 }
@@ -5654,9 +5654,9 @@ function subsCount(){ return api("GET", "leads").then(function(d){ var u = {}; (
 
 var TOOLS = [
   ["video","🎬","Guiones de video","Reels, TikTok, YouTube y Facebook, escena por escena."],
-  ["campaign","🎯","Campaña para un producto","7 o 14 días para vender un producto concreto."],
-  ["funnel","📈","Embudo y ventas","Revisa tus números reales y te dice qué arreglar primero, más ideas de ingresos recurrentes."],
-  ["kit","🧰","Kit de redes","Keywords, títulos, publicaciones e imágenes listas para descargar."]
+  ["campaign","🎯","Vender un producto","Una campaña de 7 días, lista para seguir día a día."],
+  ["funnel","📈","¿Qué arreglo primero?","Lee tus números y te dice las 3 cosas que más te ayudan."],
+  ["kit","🧰","Kit de redes","Títulos, publicaciones, palabras clave e imágenes de un producto."]
 ];
 function pageOptions(sel, filter){ return S.pages.filter(filter || function(){ return true; }).map(function(p){ return "<option value='" + esc(p.id) + "'" + (p.id === sel ? " selected" : "") + ">" + esc(p.data.name || p.data.fileName) + "</option>"; }).join(""); }
 function renderAI(){
@@ -5704,17 +5704,19 @@ function openTool(k, keep){
     pageSel + "<div class='f'><label for='tl-goal'>Objetivo</label><select id='tl-goal'><option>Conseguir correos (freebie)</option><option>Vender el producto</option><option>Ganar seguidoras</option></select></div>" +
     "<div class='f'><label for='tl-n'>Cuántos guiones</label><select id='tl-n'><option>3</option><option>5</option><option>1</option></select></div>" +
     "<div class='f' style='grid-column:1/-1'><label for='tl-extra'>Algo más (opcional)</label><input type='text' id='tl-extra' placeholder='Ej.: grabo con el iPad sin mostrar la cara'></div></div>";
-  if (k === "campaign") html += "<b>🎯 Campaña para un producto</b><div class='plan-form'>" + pageSel +
+  var campOpts = "";
+  if (k === "campaign"){ html += "<b>🎯 Vender un producto</b><div class='plan-form'>" + pageSel + "</div>"; campOpts = "<div class='plan-form'>" +
     "<div class='f'><label for='tl-days'>Duración</label><select id='tl-days'><option value='7'>7 días</option><option value='14'>14 días</option></select></div>" +
     "<div class='f'><label for='tl-start'>Empieza el</label><input type='date' id='tl-start' value='" + todayStr(1) + "'></div>" +
-    "<div class='f' style='grid-column:1/-1'><label for='tl-offer'>Oferta (opcional)</label><input type='text' id='tl-offer' placeholder='Ej.: 20% de descuento las primeras 48 horas, o bono de 5 stickers'></div></div>";
-  if (k === "funnel") html += "<b>📈 Embudo y ventas</b><p style='margin:0;color:var(--muted)'>Analiza tus visitas, registros, clics y descargas de los últimos 30 días, tus páginas y tu lista.</p>";
-  if (k === "kit") html += "<b>🧰 Kit de redes</b><div class='plan-form'>" + pageSel +
-    "<div class='f'><label for='tl-focus'>Para qué redes</label><select id='tl-focus'><option>Pinterest + Instagram + Facebook</option><option>Solo Pinterest</option><option>Solo Instagram</option></select></div></div>";
-  html += "<div class='f'><label for='tl-focus-x'>¿En qué quieres que se enfoque esta vez? (opcional)</label><input type='text' id='tl-focus-x' value='" + esc(store("lp-ai-focus") || "") + "' placeholder='Ej.: mi nuevo servicio de diseño, otro negocio, ideas que no sean del planner…'><small style='color:var(--muted)'>Si lo llenas, la IA se centra en eso y deja de lado tus otros productos.</small></div>";
+    "<div class='f' style='grid-column:1/-1'><label for='tl-offer'>Oferta (opcional)</label><input type='text' id='tl-offer' placeholder='Ej.: 20% de descuento las primeras 48 horas, o bono de 5 stickers'></div></div>"; }
+  if (k === "funnel") html += "<b>📈 ¿Qué arreglo primero?</b><p style='margin:0;color:var(--muted)'>Analiza tus visitas, registros, clics y descargas de los últimos 30 días, tus páginas y tu lista.</p>";
+  if (k === "kit") html += "<b>🧰 Kit de redes</b><div class='plan-form'>" + pageSel + "</div>";
+  html += "<details class='co-more'" + (store("lp-ai-focus") ? " open" : "") + "><summary>Más opciones</summary><div style='display:grid;gap:10px;margin-top:10px'>" +
+    campOpts + (k === "kit" ? "<div class='f'><label for='tl-focus'>Para qué redes</label><select id='tl-focus'><option>Pinterest + Instagram + Facebook</option><option>Solo Pinterest</option><option>Solo Instagram</option></select></div>" : "") +
+    "<div class='f'><label for='tl-focus-x'>¿En qué quieres que se enfoque esta vez? (opcional)</label><input type='text' id='tl-focus-x' value='" + esc(store("lp-ai-focus") || "") + "' placeholder='Ej.: mi nuevo servicio de diseño, otro negocio, ideas que no sean del planner…'><small style='color:var(--muted)'>Si lo llenas, la IA se centra en eso y deja de lado tus otros productos.</small></div></div></details>";
   html += "<div style='display:flex;gap:8px;flex-wrap:wrap'>" +
-    (k === "funnel" ? "<button class='btn primary sm' type='button' id='tl-go'>Revisar mi embudo</button><button class='btn sm' type='button' id='tl-go2'>💎 Ideas de ingresos recurrentes</button>" :
-      "<button class='btn primary sm' type='button' id='tl-go'>✨ Crear</button>") +
+    (k === "funnel" ? "<button class='btn primary sm' type='button' id='tl-go'>✨ Dímelo</button><button class='btn sm' type='button' id='tl-go2'>💎 Ideas de ingresos recurrentes</button>" :
+      "<button class='btn primary sm' type='button' id='tl-go'>✨ Hazlo</button>") +
     (k === "kit" ? "<button class='btn sm' type='button' id='tl-img'>🖼️ Crear imágenes</button>" : "") +
     "</div><div class='photo-msg' id='tl-msg' role='status'></div></div><div id='tl-out'></div>";
   a.innerHTML = html;
@@ -5729,8 +5731,8 @@ function runTool(k){
   if (!SET.ai){ openConnections("Conecta la IA para usar tu estrategia."); return; }
   if (!S.pages.length){ $("tl-msg").textContent = "Primero crea al menos una página."; return; }
   busy(true, "Pensando con tus datos… (puede tardar unos 20 segundos)");
-  Promise.all([loadStats30(), subsCount()]).then(function(res){
-    var ctx = context(res[1]), p = $("tl-page") ? pageById($("tl-page").value) : null, d = p ? p.data : {};
+  autoProfile().then(function(){ return Promise.all([loadStats30(), subsCount()]); }).then(function(res){
+    var ctx = context(res[1]) + "\n\nESTILO (obligatorio): lo esencial y nada más. Frases cortas, directas y profesionales, sin relleno ni repeticiones. Textos para publicar breves y listos para copiar.", p = $("tl-page") ? pageById($("tl-page").value) : null, d = p ? p.data : {};
     var fx = $("tl-focus-x") ? $("tl-focus-x").value.trim() : ""; store("lp-ai-focus", fx);
     if (fx){ ctx += "\n\nENFOQUE DE ESTA RESPUESTA (manda sobre todo lo demás): " + fx + ". Céntrate en esto. No menciones ni promociones mis otros productos o páginas si no tienen que ver con este enfoque."; if (k !== "campaign" && k !== "kit") { p = null; d = {}; } }
     var prod = p ? "PRODUCTO O PÁGINA ELEGIDA: «" + (d.name || d.fileName) + "», " + location.origin + pagePath(d) + "\n" : "";
@@ -5749,7 +5751,7 @@ function runTool(k){
     } else if (k === "funnel"){
       title = "Revisión de embudo";
       prompt = ctx + "\n\nTAREA: revisa mi embudo completo (tráfico → página → registro o clic → bienvenida → venta → recompra) con mis números reales. Calcula las tasas de conversión. Si los números son muy pequeños, dilo y céntrate en conseguir tráfico. Explicaciones en español." +
-        "\nDevuelve JSON {\"diagnostico\":\"2-3 frases con los números\",\"etapas\":[{\"etapa\":\"\",\"numero\":\"dato real o 'sin datos'\",\"estado\":\"bien|mejorar|falta\",\"que_pasa\":\"\",\"accion\":\"\"}],\"prioridades\":[{\"accion\":\"\",\"por_que\":\"\",\"impacto\":\"alto|medio|bajo\",\"donde\":\"en qué parte del panel o qué red\"}],\"secuencia\":[{\"dia\":\"día después del registro\",\"asunto\":\"\",\"objetivo\":\"\",\"idea\":\"\"}],\"metas\":[{\"metrica\":\"\",\"actual\":\"\",\"meta_30_dias\":\"\"}]}";
+        "\nDevuelve JSON {\"diagnostico\":\"2-3 frases con los números\",\"etapas\":[{\"etapa\":\"\",\"numero\":\"dato real o 'sin datos'\",\"estado\":\"bien|mejorar|falta\",\"que_pasa\":\"\",\"accion\":\"\"}],\"prioridades\":[{\"accion\":\"(EXACTAMENTE 3 prioridades, la más importante primero)\",\"por_que\":\"(una frase)\",\"impacto\":\"alto|medio|bajo\",\"donde\":\"en qué parte del panel o qué red\"}],\"secuencia\":[{\"dia\":\"día después del registro\",\"asunto\":\"\",\"objetivo\":\"\",\"idea\":\"\"}],\"metas\":[{\"metrica\":\"\",\"actual\":\"\",\"meta_30_dias\":\"\"}]}";
     } else if (k === "recurring"){
       title = "Ingresos recurrentes";
       prompt = ctx + "\n\nTAREA: propón 3 formas de ingresos recurrentes que encajen con mis productos y mi clienta (membresía, suscripción mensual de plantillas, club, comunidad, servicio mensual…). Para cada una calcula un ingreso mensual estimado con mi lista real y una conversión conservadora del 1 al 3 %, mostrando la cuenta. Explicaciones en español." +
@@ -5787,11 +5789,13 @@ function showResult(k, r, title, page, saved){
     if ((r.correos || []).length) h += "<div class='rsec'><b>Correos</b>" + r.correos.map(function(c, i){ return "<div class='plan-item' style='grid-template-columns:1fr auto'><div><span class='pdate'>" + esc(fmtDay(c.fecha)) + "</span><div class='ptitle'>" + esc(c.asunto) + "</div><div class='pnotes' style='white-space:pre-wrap'>" + esc(c.cuerpo) + "</div></div><button class='btn sm' type='button' data-mail='" + i + "'>Usar en Correos</button></div>"; }).join("") + "</div>";
     if (r.anuncio) h += "<div class='rsec'><b>Anuncio</b><p><b>" + esc(r.anuncio.titular) + "</b></p><p style='white-space:pre-wrap'>" + esc(r.anuncio.texto) + "</p><p style='color:var(--muted)'>Público: " + esc(r.anuncio.publico) + "</p>" + cp(r.anuncio.titular + "\n\n" + r.anuncio.texto) + "</div>";
   } else if (k === "funnel"){
-    h += "<div class='rsec'><p class='hook'>" + esc(r.diagnostico) + "</p></div><div class='rsec'><b>Tu embudo, etapa por etapa</b>" +
+    h += "<div class='rsec'><p class='hook'>" + esc(r.diagnostico) + "</p></div>";
+    h += "<div class='rsec'><b>Lo que más te ayuda ahora, en orden</b><ol class='rlist'>" + (r.prioridades || []).slice(0, 3).map(function(x){ return "<li><b>" + esc(x.accion) + "</b><br><span class='pnotes'>" + esc(x.por_que) + (x.donde ? " · " + esc(x.donde) : "") + "</span></li>"; }).join("") + "</ol></div>";
+    h += "<details class='co-moredet'><summary>Ver más detalles</summary><div class='rsec'><b>Tu embudo, etapa por etapa</b>" +
       (r.etapas || []).map(function(e){ return "<div class='stage st-" + esc(e.estado) + "'><div><b>" + esc(e.etapa) + "</b> <span class='chip'>" + esc(e.numero) + "</span></div><div class='pnotes'>" + esc(e.que_pasa) + "</div><div><b>Qué hacer:</b> " + esc(e.accion) + "</div></div>"; }).join("") + "</div>";
-    h += "<div class='rsec'><b>Prioridades, en orden</b><ol class='rlist'>" + (r.prioridades || []).map(function(x){ return "<li><b>" + esc(x.accion) + "</b> <span class='chip'>impacto " + esc(x.impacto) + "</span><br><span class='pnotes'>" + esc(x.por_que) + (x.donde ? " · " + esc(x.donde) : "") + "</span></li>"; }).join("") + "</ol></div>";
     if ((r.secuencia || []).length) h += "<div class='rsec'><b>Secuencia de correos recomendada</b>" + list(r.secuencia.map(function(x){ return x.dia + ": «" + x.asunto + "» — " + x.objetivo + ". " + (x.idea || ""); })) + "</div>";
     if ((r.metas || []).length) h += "<div class='rsec'><b>Metas para los próximos 30 días</b><div style='overflow-x:auto'><table class='leads'><thead><tr><th>Métrica</th><th>Hoy</th><th>Meta</th></tr></thead><tbody>" + r.metas.map(function(m){ return "<tr><td>" + esc(m.metrica) + "</td><td>" + esc(m.actual) + "</td><td>" + esc(m.meta_30_dias) + "</td></tr>"; }).join("") + "</tbody></table></div></div>";
+    h += "</details>";
   } else if (k === "recurring"){
     (r.ideas || []).forEach(function(x){
       h += "<div class='rsec'><div style='display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap'><b>💎 " + esc(x.nombre) + "</b><span class='chip'>" + esc(x.precio) + "</span></div><p>" + esc(x.para_quien) + "</p><p><b>Por qué encaja:</b> " + esc(x.por_que_encaja) + "</p><b>Incluye</b>" + list(x.que_incluye) +
@@ -7276,7 +7280,7 @@ function renderAsesor(){
   var v = $("view-asesor"); if (!v) return;
   if (!authed){ v.innerHTML = "<p>Entra con tu contraseña para usar Business Growth AI.</p>"; return; }
   if (!ADV){ v.innerHTML = "<div class='box co-wait'><span class='spin' aria-hidden='true'></span> Abriendo tu asesora…</div>"; Promise.all([advLoad(), loadSettings()]).then(renderAsesor); return; }
-  var tabs = [["hoy","¿Qué logramos hoy?"],["inf","Investigación profunda"],["metas","Metas y tareas"],["res","Resultados"],["neg","Mis negocios"],["conv","Conversaciones"]];
+  var tabs = [["hoy","¿Qué logramos hoy?"],["herr","Herramientas rápidas"],["inf","Investigación profunda"],["metas","Metas y tareas"],["res","Resultados"],["neg","Mis negocios"],["conv","Conversaciones"]];
   var pend = ADV.tasks.filter(function(t){ return t.status === "pendiente"; }).length;
   var h = "<div class='home-head'><div><h2>Business Growth AI</h2><p>Tu asesora de crecimiento y ventas. Conoce tus negocios, recuerda tus metas y resultados, e investiga con fuentes y fechas actuales.</p></div></div>" +
     (ADV._offline && ADV._offline.status === 404 ? "<div class='box' style='background:var(--soft)'><b>Falta un paso para usarla</b><p style='margin:0'>" + esc(advErr(ADV._offline)) + "</p></div>" : "") +
@@ -7285,7 +7289,7 @@ function renderAsesor(){
   v.innerHTML = h;
   if ($("adv-conn")) $("adv-conn").onclick = function(){ openConnections("Pega tu clave de Anthropic."); };
   v.querySelectorAll("[data-advtab]").forEach(function(b){ b.onclick = function(){ ADVTAB = b.getAttribute("data-advtab"); store("lp-adv-tab", ADVTAB); renderAsesor(); }; });
-  ({hoy:advHoy, inf:advInf, metas:advMetas, res:advRes, neg:advNeg, conv:advConv}[ADVTAB] || advHoy)($("adv-body"));
+  ({hoy:advHoy, herr:advHerr, inf:advInf, metas:advMetas, res:advRes, neg:advNeg, conv:advConv}[ADVTAB] || advHoy)($("adv-body"));
   if (ADVREPJOB && !ADVREPJOB.done && ADVTAB !== "inf") advRepPoll();
 }
 function advBizOptions(sel, allLabel){ return "<option value=''>" + (allLabel || "Todos mis negocios") + "</option>" + ADV.biz.map(function(b){ return "<option value='" + esc(b.id) + "'" + (b.id === sel ? " selected" : "") + ">" + esc(b.name || "Negocio sin nombre") + "</option>"; }).join(""); }
@@ -7306,6 +7310,25 @@ function advStrip(){
 function advReviewText(plan){
   var ts = ADV.tasks.filter(function(t){ return t.plan === plan.titulo; });
   return "Revisemos el plan «" + (plan.titulo || "") + "». Esto es lo que hice y lo que pasó:\n" + (ts.length ? ts.map(function(t){ return "- " + t.title + ": " + (t.status === "hecha" ? "hecha" + (t.result ? " → " + t.result : "") : t.status === "saltada" ? "no la hice" : "pendiente"); }).join("\n") : "(no guardé las tareas)") + "\n¿Funcionó? Dime qué mantener, qué cambiar y cuál es el siguiente paso.";
+}
+/* Herramientas rápidas (lo que antes era «Estrategia IA»): eliges el producto y listo */
+function advHerr(b){
+  var T = TOOLS.filter(function(t){ return t[0] !== "video"; });
+  b.innerHTML = "<p style='margin:0 0 12px;color:var(--muted)'>Un toque y te lo preparo con tus páginas y tus números. No tienes que llenar nada.</p>" +
+    "<div class='tools-grid'>" + T.map(function(t){ return "<button type='button' class='tool-card' data-tool='" + t[0] + "' aria-pressed='" + (aiTool === t[0]) + "'><span class='ti'>" + t[1] + "</span><b>" + esc(t[2]) + "</b><small>" + esc(t[3]) + "</small></button>"; }).join("") + "</div>" +
+    "<p style='margin:10px 0 0;font-size:14px;color:var(--muted)'>¿Guiones de video? Están en el <a href='#' id='herr-coach'>Asistente IA</a>.</p>" +
+    "<div id='tool-area' style='margin-top:14px'></div><div id='notes-area'></div>";
+  b.querySelectorAll("[data-tool]").forEach(function(x){ x.onclick = function(){ openTool(x.getAttribute("data-tool")); }; });
+  $("herr-coach").onclick = function(e){ e.preventDefault(); showTab("coach"); };
+  if (aiTool && aiTool !== "video") openTool(aiTool, true);
+  if (typeof renderNotes === "function") renderNotes();
+}
+// Si el perfil está vacío, lo lleno solo leyendo tus páginas (sin preguntarte nada)
+function autoProfile(){
+  var pr = SET.profile || {};
+  if (pr.offer || !S.pages.length) return Promise.resolve();
+  return strat("A partir de estas páginas de mi negocio, deduce mi perfil. Sé concreta.\n" + pagesText() + "\nDevuelve JSON con las claves offer, client, pains, voice, channels, goal (textos cortos en español; en channels y goal escribe 'Por definir' si no se deduce).", 900)
+    .then(function(r){ var np = Object.assign({}, pr); ["offer","client","pains","voice","channels","goal"].forEach(function(k){ if (r[k] && !np[k]) np[k] = r[k]; }); return api("PUT", "settings", {profile:np}).then(function(){ SET.profile = np; }); }, function(){});
 }
 function advHoy(b){
   var t = advThread(), msgs = t ? t.msgs : [];
